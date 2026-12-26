@@ -42,7 +42,7 @@ Sunucu adresleri, servis yolları ve istemci kimliği kaynak kodda yer almaz. Uy
 
 Dosyada `bluetooth` bölümü yoksa telefonun ve saatin dijital anahtarı çalışmaz. Eski bir dosya kullanıyorsanız günceliyle değiştirin.
 
-Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; yalnızca güvendiğiniz bir dosyayı ekleyin. Dosyanın biçimi: [docs/API-DOSYASI.md](docs/API-DOSYASI.md)
+Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; yalnızca güvendiğiniz bir dosyayı ekleyin. Dosyanın biçimi: [docs/API-DOSYASI.md](docs/API-DOSYASI.md). Uygulamayı kendiniz derliyorsanız dosyayı [koda gömebilirsiniz](docs/API-GOMME.md).
 
 ## Durum
 
@@ -97,6 +97,7 @@ Yayın derlemesi varsayılan olarak hata ayıklama anahtarıyla imzalanır. Dağ
 
 - **iPhone ve Apple Watch:** [docs/IOS.md](docs/IOS.md). Mac'iniz yoksa kendi forkunuzda [GitHub Actions ile](docs/IOS.md#mac-olmadan-derlemek) derleyebilirsiniz.
 - **Wear OS:** [wear/README.md](wear/README.md). Telefon uygulamasından ayrı kurulur; aynı imzayı taşımalıdır.
+- **Saate kurulum:** Apple Watch (Windows, Mac, Linux) ve Wear OS için adım adım [kurulum rehberi](docs/SAAT-KURULUM.md).
 
 ## Kendi uygulamanızı yapın
 
@@ -108,6 +109,9 @@ Kodu ve belgeleri kendi uygulamanız için kullanabilirsiniz. Başlangıç nokta
 | [Bluetooth protokolü](docs/BLUETOOTH.md) | El sıkışma, mesaj biçimleri, komutlar, örnek baytlar |
 | [Dijital anahtar](docs/DIJITAL-ANAHTAR.md) | Anahtar üretimi, sertifika, kurulum sırası |
 | [Bulut servisleri](docs/BULUT.md) | Giriş, araç verisi, klima, sürüşler, servis, destek, rota |
+| [Saate kurulum](docs/SAAT-KURULUM.md) | Apple Watch ve Wear OS'a adım adım yükleme, sorun giderme |
+| [Kendi araç görseliniz](docs/ARAC-GORSELI.md) | Geçici çizimlerin yerine fotoğraf ve hareketli kareler |
+| [API dosyasını gömmek](docs/API-GOMME.md) | Dosyayı koda gömmek için yapay zekâ promptu |
 | [Akıllı saat](docs/SAAT.md) | Telefon ile saat arasındaki mesajlar ve kurallar |
 | [Widget'lar](docs/WIDGETLAR.md) | Widget ve saat kadranı sözleşmesi |
 | [iPhone ve Apple Watch](docs/IOS.md) | Derleme, imzalama, bilinen sorunlar |
@@ -141,7 +145,7 @@ wear/                 Wear OS uygulaması
 
 API dosyasını [api_profile.dart](lib/src/core/api_profile.dart) okur.
 
-Araç çizimleri kodla üretilir ([car_painter.dart](lib/src/widgets/car_painter.dart)). Çizimi değiştirdikten sonra widget ve saat görsellerini yenileyin:
+Araç çizimleri kodla üretilir ([car_painter.dart](lib/src/widgets/car_painter.dart)). Yerlerine kendi aracınızı koymak için: [docs/ARAC-GORSELI.md](docs/ARAC-GORSELI.md). Çizimi değiştirdikten sonra widget ve saat görsellerini yenileyin:
 
 ```bash
 flutter test tool/render_cars_test.dart

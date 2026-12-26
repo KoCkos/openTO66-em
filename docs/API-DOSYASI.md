@@ -4,6 +4,8 @@ Uygulamanın kaynak kodunda sunucu adresi, servis yolu veya istemci kimliği yok
 
 Bu repo gerçek bir API dosyası içermez. Uydurma değerlerle hazırlanmış örnek: [api-ornek.json](api-ornek.json). Testler de bu örnekle çalışır.
 
+Dosyayı her kurulumda elle eklemek istemiyorsanız: [API dosyasını uygulamaya gömmek](API-GOMME.md).
+
 ## Alanlar
 
 | Bölüm | İçerik |

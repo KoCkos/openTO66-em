@@ -27,7 +27,7 @@ Bu depo hazır IPA paylaşmaz. GitHub'ın Mac'lerinde kendi paketinizi üretebil
 1. Depoyu kendi hesabınıza forklayın ve forkunuzun **Actions** sekmesinde iş akışlarını açın.
 2. **Apple > Run workflow** ile başlatın.
 3. Bitince çalışmanın sayfasındaki `openTO66-imzasiz-ipa` çıktısını indirin.
-4. Telefona kurmadan önce kendi Apple hesabınızla imzalayın.
+4. Telefona ve saate kurmak için kendi Apple hesabınızla imzalayın. Windows'ta nasıl yapılacağı: [SAAT-KURULUM.md](SAAT-KURULUM.md#apple-watch-windows-ile).
 
 Forkunuz herkese açıksa bu çıktıyı GitHub'a giriş yapmış herkes indirebilir.
 

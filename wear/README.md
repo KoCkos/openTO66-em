@@ -11,6 +11,8 @@ openTO66'nın Wear OS uygulaması (Kotlin, Compose, Wear OS 3 / Android 11 ve ü
 - **Kadran:** "Batarya" ve "Araç anahtarı".
 - **Anahtar** AndroidKeyStore'da üretilir ve saatten çıkmaz. Sertifika, süresinin dörtte biri geçince telefondan sessizce yenilenir.
 
+Saate adım adım yükleme: [docs/SAAT-KURULUM.md](../docs/SAAT-KURULUM.md#wear-os).
+
 ## Derleme ve test
 
 Komutlar bu klasörde çalıştırılır. JDK 17 veya üstü ve Android SDK 37 gerekir.

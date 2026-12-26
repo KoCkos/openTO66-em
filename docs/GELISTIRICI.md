@@ -10,6 +10,8 @@ Bu repo iki şekilde kullanılabilir: uygulamayı olduğu gibi derleyip değişt
 | Sunucu bilgilerinin nasıl verildiğini anlamak | [API-DOSYASI.md](API-DOSYASI.md) |
 | Araç verisi okuyan bir uygulama, web paneli veya ev otomasyonu | [BULUT.md](BULUT.md) |
 | Telefonla kilit açan bir uygulama | [DIJITAL-ANAHTAR.md](DIJITAL-ANAHTAR.md), sonra [BLUETOOTH.md](BLUETOOTH.md) |
+| Saat uygulamasını kendi saatime kurmak | [SAAT-KURULUM.md](SAAT-KURULUM.md) |
+| Araç çizimlerinin yerine kendi görsellerimi koymak | [ARAC-GORSELI.md](ARAC-GORSELI.md) |
 | Apple Watch veya Wear OS uygulaması | [SAAT.md](SAAT.md) |
 | Ana ekran widget'ı veya saat kadranı | [WIDGETLAR.md](WIDGETLAR.md) |
 | iPhone ve Apple Watch derlemesi | [IOS.md](IOS.md) |
