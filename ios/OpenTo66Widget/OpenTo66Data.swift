@@ -169,8 +169,8 @@ extension OpenTo66Entry {
     /// Kayıtlı ama 2 saatten eski veri.
     var isOld: Bool { data.hasSnapshot && data.isStale(at: date) }
 
-    /// Eski veri soluk çizilir.
-    var dimming: Double { isOld ? 0.5 : 1 }
+    /// Eski veride yalnızca çizim soluklaşır; yazıya uygulanmaz, okunmaz olur.
+    var dimming: Double { isOld ? 0.6 : 1 }
 
     var lastDataText: String { "Son veri \(data.updatedText ?? "—")" }
 }

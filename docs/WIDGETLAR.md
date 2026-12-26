@@ -6,7 +6,8 @@ iPhone ([ios/OpenTo66Widget/](../ios/OpenTo66Widget/)), Android ([android/app/sr
 
 - Widget yalnızca gösterir ve uygulamayı doğru sayfada açar. **Araca komut göndermez.**
 - Şasi numarası, plaka, konum, oturum, kullanıcı ve araç adı widget'a yazılmaz.
-- Veri 2 saatten eskiyse soluk çizilir ve "Son veri 11:46" yazar. Eski veride "şarjda" denmez.
+- Veri 2 saatten eskiyse araç, halka ve çubuk soluklaşır ve "Son veri 11:46" yazar; yazılar soluklaşmaz. Eski veride "şarjda" denmez.
+- Yazılar açık ve koyu temada zemine karşı en az 4,5:1 karşıtlık taşır. Yeşil ve mavi yazıda `tw_green_text` ve `tw_blue_text` (iPhone'da `greenText`, `accentText`) kullanılır.
 - Hiç veri yoksa "Uygulamayı aç" yazar.
 - Bilinmeyen değer "—" olur; tahmin uydurulmaz.
 

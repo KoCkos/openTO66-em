@@ -13,7 +13,7 @@ private struct ChargeTitle: View {
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 13, weight: .bold))
                     .accessibilityHidden(true)
-                LineText(text: "Şarjda", size: 13, color: Tok.green)
+                LineText(text: "Şarjda", size: 13, color: Tok.greenText)
             }
             .foregroundColor(Tok.green)
         } else {
@@ -38,16 +38,15 @@ struct ChargeSmallView: View {
                     LineText(text: d.power ?? "—", size: 15, color: Tok.label)
                     LineText(text: "Bitiş \(d.eta ?? "—")", size: 13, color: Tok.label)
                     LineText(text: d.remaining ?? "—", size: 11)
-                    SegmentedBar(soc: d.soc)
+                    SegmentedBar(soc: d.soc).opacity(entry.dimming)
                 } else {
                     LineText(text: d.energy ?? "—", size: 15, color: Tok.label)
                     LineText(text: d.rangeKm.map { "\($0) km" } ?? "—", size: 13, color: Tok.label)
-                    SegmentedBar(soc: d.soc)
+                    SegmentedBar(soc: d.soc).opacity(entry.dimming)
                     LineText(text: entry.lastDataText, size: 11)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .opacity(entry.dimming)
         }
     }
 }
@@ -79,13 +78,12 @@ struct ChargeMediumView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                SegmentedBar(soc: d.soc, height: 10)
+                SegmentedBar(soc: d.soc, height: 10).opacity(entry.dimming)
                 if !d.showsCharging(at: entry.date) {
                     LineText(text: entry.lastDataText, size: 12)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .opacity(entry.dimming)
         }
     }
 }

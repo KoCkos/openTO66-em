@@ -3,6 +3,7 @@
 // Android/iOS dosyaları yerinde.
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
@@ -283,6 +284,66 @@ void main() {
       light.containsAll(['tw_green', 'tw_orange', 'tw_red', 'tw_track']),
       isTrue,
     );
+  });
+
+  test('yazı renkleri açık ve koyu zeminde okunur (en az 4,5:1)', () {
+    double lum(List<double> c) {
+      double f(double v) =>
+          v <= .03928 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4) as double;
+      return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
+    }
+
+    // `#RRGGBB` veya `#AARRGGBB`; saydam renk [under] üzerine çizilir.
+    List<double> paint(String hex, [List<double>? under]) {
+      final v = int.parse(hex.padLeft(8, 'F'), radix: 16);
+      double ch(int shift) => ((v >> shift) & 0xFF) / 255;
+      final a = ch(24), c = [ch(16), ch(8), ch(0)];
+      return [
+        for (var i = 0; i < 3; i++) c[i] * a + (under?[i] ?? 0) * (1 - a),
+      ];
+    }
+
+    for (final dir in ['values', 'values-night']) {
+      final xml = _read('$_res/$dir/tw_widget.xml');
+      String color(String name) =>
+          RegExp('<color name="$name">#([0-9A-F]+)<').firstMatch(xml)![1]!;
+      for (final bg in ['tw_bg_top', 'tw_bg_bottom']) {
+        final under = paint(color(bg));
+        for (final text in [
+          'tw_label',
+          'tw_label2',
+          'tw_green_text',
+          'tw_blue_text',
+        ]) {
+          final a = lum(paint(color(text), under)), b = lum(under);
+          final ratio = (math.max(a, b) + .05) / (math.min(a, b) + .05);
+          expect(ratio, greaterThanOrEqualTo(4.5), reason: '$dir $text $bg');
+        }
+      }
+    }
+  });
+
+  test('eski veride yazılar soluklaşmaz', () {
+    for (final f in ['Renderer', 'Panels']) {
+      final src = _read('$_kt/OpenTo66Widget$f.kt');
+      expect(
+        RegExp(r'tw_content, "setAlpha", (?!1f\))').hasMatch(src),
+        isFalse,
+        reason: f,
+      );
+    }
+    final swift = Directory('ios/OpenTo66Widget').listSync().whereType<File>();
+    for (final f in swift.where((f) => f.path.endsWith('.swift'))) {
+      for (final line in f.readAsLinesSync()) {
+        if (!line.contains('.opacity(entry.dimming)')) continue;
+        expect(line.contains('Text('), isFalse, reason: '${f.path}: $line');
+        // Tek başına duran satır bütün bir kutuyu soluklaştırabilir; yalnızca
+        // batarya halkasında kullanılır.
+        if (line.trim() == '.opacity(entry.dimming)') {
+          expect(f.path, endsWith('BatteryWidget.swift'));
+        }
+      }
+    }
   });
 
   test('Android layout: RemoteViews desteklemeyen görünüm yok', () {

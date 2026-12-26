@@ -87,7 +87,7 @@ private struct TireLayout: View {
                 }
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                CarOutline()
+                CarOutline().opacity(entry.dimming)
                 VStack(alignment: .leading, spacing: 0) {
                     value("Sağ ön", d.tireFrontRight, .leading)
                     Spacer(minLength: 0)
@@ -99,7 +99,6 @@ private struct TireLayout: View {
             LineText(text: footer, size: 11)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .opacity(entry.dimming)
     }
 
     private func value(_ name: String, _ text: String?, _ alignment: HorizontalAlignment) -> TireValue {

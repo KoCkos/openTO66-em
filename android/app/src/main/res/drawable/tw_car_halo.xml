@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Koyu temada aracın arkasındaki hafif ışık; açık temada saydam. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="50%"
+        android:startColor="@color/tw_halo"
+        android:endColor="#006E8FD8"/>
+</shape>

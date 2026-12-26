@@ -45,7 +45,15 @@ internal object OpenTo66WidgetPanels {
         show(v, R.id.tw_status_row, status.isNotEmpty())
         v.setTextViewText(R.id.tw_status, status)
 
-        fade(v, d.hasData && d.stale)
+        OpenTo66WidgetRenderer.fade(
+            v,
+            d.hasData && d.stale,
+            R.id.tw_ring_track,
+            R.id.tw_ring_blue,
+            R.id.tw_ring_green,
+            R.id.tw_ring_orange,
+            R.id.tw_ring_red,
+        )
         val description = describeBattery(d, status)
         v.setContentDescription(R.id.tw_root, description)
         val target = if (charging) {
@@ -98,7 +106,14 @@ internal object OpenTo66WidgetPanels {
         }
         v.setProgressBar(active, 100, d.soc?.coerceIn(0, 100) ?: 0, false)
 
-        fade(v, d.hasData && d.stale)
+        OpenTo66WidgetRenderer.fade(
+            v,
+            d.hasData && d.stale,
+            R.id.tw_bar_blue,
+            R.id.tw_bar_green,
+            R.id.tw_bar_orange,
+            R.id.tw_bar_red,
+        )
         val detail = listOf(title, first, second, third, updated)
             .filter { it.isNotEmpty() && it != "—" }
             .joinToString(", ")
@@ -129,7 +144,7 @@ internal object OpenTo66WidgetPanels {
         show(v, R.id.tw_status, status.isNotEmpty())
         v.setTextViewText(R.id.tw_status, status)
 
-        fade(v, known && d.stale)
+        OpenTo66WidgetRenderer.fade(v, known && d.stale)
         v.setContentDescription(
             R.id.tw_root,
             if (known) {
@@ -163,7 +178,7 @@ internal object OpenTo66WidgetPanels {
         v.setTextViewText(R.id.tw_tire_rr, rr)
         v.setTextViewText(R.id.tw_status, status)
 
-        fade(v, known && d.stale)
+        OpenTo66WidgetRenderer.fade(v, known && d.stale)
         v.setContentDescription(
             R.id.tw_root,
             if (known) {
@@ -211,10 +226,6 @@ internal object OpenTo66WidgetPanels {
 
     private fun show(v: RemoteViews, id: Int, visible: Boolean) {
         v.setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
-    }
-
-    private fun fade(v: RemoteViews, faded: Boolean) {
-        v.setFloat(R.id.tw_content, "setAlpha", if (faded) 0.5f else 1f)
     }
 
     private fun tap(context: Context, v: RemoteViews, id: Int, target: String) {

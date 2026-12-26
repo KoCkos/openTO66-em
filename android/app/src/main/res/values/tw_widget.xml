@@ -5,13 +5,17 @@
     <color name="tw_bg_bottom">#E8ECF2</color>
     <color name="tw_stroke">#14000000</color>
     <color name="tw_label">#000000</color>
-    <color name="tw_label2">#9E3C3C43</color>
+    <color name="tw_label2">#CC3C3C43</color>
     <color name="tw_label3">#5C3C3C43</color>
+    <color name="tw_halo">#00000000</color>
     <color name="tw_track">#29767680</color>
     <color name="tw_green">#34C759</color>
     <color name="tw_orange">#FF9500</color>
     <color name="tw_red">#FF3B30</color>
     <color name="tw_blue">#007AFF</color>
+    <!-- Yazıda kullanılan tonlar: zemine karşı en az 4,5:1. -->
+    <color name="tw_green_text">#187531</color>
+    <color name="tw_blue_text">#0059BA</color>
     <color name="tw_fill">#1F767680</color>
 
     <string name="tw_small_label">openTO66 · Batarya</string>

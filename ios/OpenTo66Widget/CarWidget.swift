@@ -44,7 +44,7 @@ private struct StatusRow: View {
                     .lineLimit(level == .medium ? 2 : 1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundColor(Tok.green)
+            .foregroundColor(Tok.greenText)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Şarjda, \(chargingText)")
         } else {
@@ -60,7 +60,7 @@ struct CarSmallView: View {
     var body: some View {
         let d = entry.data
         VStack(alignment: .leading, spacing: 2) {
-            CarView(image: entry.car).frame(maxWidth: .infinity, maxHeight: .infinity)
+            CarView(image: entry.car).frame(maxWidth: .infinity, maxHeight: .infinity).opacity(entry.dimming)
             HStack(alignment: .lastTextBaseline, spacing: 1) {
                 PercentText(soc: d.soc, size: 30)
                 Spacer(minLength: 2)
@@ -70,7 +70,6 @@ struct CarSmallView: View {
             .minimumScaleFactor(0.7)
             StatusRow(entry: entry, level: .small)
         }
-        .opacity(entry.dimming)
     }
 }
 
@@ -79,7 +78,7 @@ struct CarMediumView: View {
     var body: some View {
         let d = entry.data
         HStack(spacing: 10) {
-            CarView(image: entry.car).frame(maxWidth: .infinity, maxHeight: .infinity)
+            CarView(image: entry.car).frame(maxWidth: .infinity, maxHeight: .infinity).opacity(entry.dimming)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .lastTextBaseline, spacing: 1) {
                     PercentText(soc: d.soc, size: 34)
@@ -88,12 +87,11 @@ struct CarMediumView: View {
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                SegmentedBar(soc: d.soc)
+                SegmentedBar(soc: d.soc).opacity(entry.dimming)
                 StatusRow(entry: entry, level: .medium)
             }
             .frame(maxWidth: .infinity)
         }
-        .opacity(entry.dimming)
     }
 }
 
@@ -145,13 +143,13 @@ struct CarLargeView: View {
         let tire = d.lowestTire.map { text in d.tireUnit.map { "\(text) \($0)" } ?? text } ?? "—"
         VStack(spacing: 8) {
             VStack(spacing: 8) {
-                CarView(image: entry.car).frame(maxWidth: .infinity, maxHeight: .infinity)
+                CarView(image: entry.car).frame(maxWidth: .infinity, maxHeight: .infinity).opacity(entry.dimming)
                 HStack(alignment: .lastTextBaseline) {
                     PercentText(soc: d.soc, size: 52)
                     Spacer(minLength: 8)
                     LineText(text: d.rangeKm.map { "\($0) km" } ?? "—", size: 24)
                 }
-                SegmentedBar(soc: d.soc, height: 8)
+                SegmentedBar(soc: d.soc, height: 8).opacity(entry.dimming)
                 StatusRow(entry: entry, level: .large)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 6) {
@@ -161,7 +159,6 @@ struct CarLargeView: View {
                     InfoBox(title: "Kalan enerji", value: d.energy ?? "—")
                 }
             }
-            .opacity(entry.dimming)
             HStack(spacing: 6) {
                 CarShortcut(shortcut: .key)
                 CarShortcut(shortcut: .climate)
@@ -218,7 +215,6 @@ struct CarRectangularView: View {
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(d.isStale(at: entry.date) ? 0.6 : 1)
         } else {
             Text("openTO66 · Uygulamayı aç")
                 .font(.system(size: 13, weight: .semibold))

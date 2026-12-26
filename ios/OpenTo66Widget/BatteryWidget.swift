@@ -50,12 +50,12 @@ struct BatteryRingSmallView: View {
             let side = min(proxy.size.width, proxy.size.height)
             ZStack {
                 RingTicks(soc: entry.data.soc, color: color, side: side)
+                    .opacity(entry.dimming)
                 center(side: side)
                     .frame(width: side * 0.7)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .opacity(entry.dimming)
     }
 
     private func center(side: CGFloat) -> some View {
@@ -73,7 +73,7 @@ struct BatteryRingSmallView: View {
             } else {
                 LineText(text: d.rangeKm.map { "\($0) km" } ?? "—", size: side * 0.11)
                 if d.showsCharging(at: entry.date), let eta = d.eta {
-                    LineText(text: eta, size: side * 0.09, color: Tok.green)
+                    LineText(text: eta, size: side * 0.09, color: Tok.greenText)
                         .accessibilityLabel("Tahmini bitiş \(eta)")
                 } else if entry.isOld {
                     LineText(text: entry.lastDataText, size: side * 0.075)

@@ -19,12 +19,17 @@ private func adaptiveColor(_ light: UInt32, lightAlpha: Double = 1, _ dark: UInt
 
 enum Tok {
     static let label = adaptiveColor(0x000000, 0xFFFFFF)
-    static let label2 = adaptiveColor(0x3C3C43, lightAlpha: 0.62, 0xEBEBF5, darkAlpha: 0.62)
+    static let label2 = adaptiveColor(0x3C3C43, lightAlpha: 0.80, 0xEBEBF5, darkAlpha: 0.72)
     static let track = adaptiveColor(0x767680, lightAlpha: 0.16, 0x767680, darkAlpha: 0.28)
     static let accent = adaptiveColor(0x007AFF, 0x0A84FF)
     static let green = adaptiveColor(0x34C759, 0x30D158)
+    /// Yazıda kullanılan tonlar: zemine karşı en az 4,5:1.
+    static let greenText = adaptiveColor(0x187531, 0x30D158)
+    static let accentText = adaptiveColor(0x0059BA, 0x5AA9FF)
     static let orange = adaptiveColor(0xFF9500, 0xFF9F0A)
     static let red = adaptiveColor(0xFF3B30, 0xFF453A)
+    /// Koyu temada siyah araç zeminden ayrılsın; açık temada saydam.
+    static let halo = adaptiveColor(0x6E8FD8, lightAlpha: 0, 0x6E8FD8, darkAlpha: 0.35)
     static let bgTop = adaptiveColor(0xF6F8FB, 0x0B111C)
     static let bgBottom = adaptiveColor(0xE8ECF2, 0x04060B)
 
@@ -62,12 +67,26 @@ struct CarView: View {
     let image: UIImage?
     var body: some View {
         if let image = image {
-            Image(uiImage: image)
-                .resizable()
+            fullColor(Image(uiImage: image).resizable())
                 .scaledToFit()
+                .background(
+                    EllipticalGradient(
+                        colors: [Tok.halo, Tok.halo.opacity(0)], center: .center,
+                        startRadiusFraction: 0, endRadiusFraction: 0.5)
+                )
                 .accessibilityHidden(true)
         } else {
             Color.clear
+        }
+    }
+
+    /// iOS 18'in renkli ve saydam ana ekranında görsel tek renk lekeye döner;
+    /// araç kendi renginde kalsın.
+    @ViewBuilder private func fullColor(_ image: Image) -> some View {
+        if #available(iOS 18.0, *) {
+            image.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            image
         }
     }
 }

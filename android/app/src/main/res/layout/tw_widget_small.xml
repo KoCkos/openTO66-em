@@ -15,6 +15,7 @@
 
         <ImageView
             android:id="@+id/tw_car"
+            android:background="@drawable/tw_car_halo"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -106,7 +107,7 @@
                 android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textColor="@color/tw_green"
+                android:textColor="@color/tw_green_text"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone"/>

@@ -85,7 +85,7 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="@string/tw_adjust"
-                android:textColor="@color/tw_blue"
+                android:textColor="@color/tw_blue_text"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:layout_gravity="center"

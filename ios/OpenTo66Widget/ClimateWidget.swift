@@ -28,9 +28,8 @@ struct ClimateSmallView: View {
                     .accessibilityLabel(d.inside.map { "İçeride \($0) derece" } ?? "İç sıcaklık bilinmiyor")
                 LineText(text: d.hasSnapshot ? "Dışarıda \(outside)" : "Uygulamayı aç", size: 13)
             }
-            .opacity(entry.dimming)
             Spacer(minLength: 0)
-            LineText(text: "Ayarla", size: 13, color: Tok.accent)
+            LineText(text: "Ayarla", size: 13, color: Tok.accentText)
                 .frame(maxWidth: .infinity)
                 .frame(height: 26)
                 .background(Capsule().fill(Tok.track))

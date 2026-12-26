@@ -76,8 +76,9 @@ internal object OpenTo66WidgetRenderer {
             v.setViewVisibility(R.id.tw_car, View.INVISIBLE)
         }
 
-        // Tazelik: eski veri soluk.
-        v.setFloat(R.id.tw_content, "setAlpha", if (d.hasData && d.stale) 0.5f else 1f)
+        // Tazelik: eski veride çizim soluklaşır, yazılar okunaklı kalır.
+        fade(v, d.hasData && d.stale, R.id.tw_car)
+        if (medium) fade(v, d.hasData && d.stale, R.id.tw_bar)
 
         // Erişilebilirlik.
         v.setContentDescription(R.id.tw_root, describe(d, statusText))
@@ -86,6 +87,13 @@ internal object OpenTo66WidgetRenderer {
         val target = if (showCharging) TARGET_CHARGING else TARGET_VEHICLE
         v.setOnClickPendingIntent(R.id.tw_root, openApp(context, target))
         return v
+    }
+
+    /** Eski veride [ids] yarı saydam çizilir. Yazı verilmez: küçük yazı okunmaz olur. */
+    internal fun fade(v: RemoteViews, faded: Boolean, vararg ids: Int) {
+        // Önceki sürüm bütün içeriği soluklaştırıyordu; ekrandaki widget'ta kalmasın.
+        v.setFloat(R.id.tw_content, "setAlpha", 1f)
+        for (id in ids) v.setFloat(id, "setAlpha", if (faded) 0.6f else 1f)
     }
 
     private fun chargingText(d: OpenTo66WidgetData, medium: Boolean): String {
