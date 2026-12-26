@@ -64,7 +64,7 @@ Bu bölümde Apple hesabı istenmez. Programı kapatıp açarsanız **Pair Watch
 
 1. iPhone'da **Ayarlar > Genel > VPN ve Aygıt Yönetimi** altında Apple hesabınıza dokunup **Güven** deyin.
 2. iOS 16 ve üstünde iPhone'da da **Ayarlar > Gizlilik ve Güvenlik > Geliştirici Modu** açık olmalıdır.
-3. openTO66'yı önce iPhone'da, sonra saatte açın ve [ilk açılış](#ilk-açılış) bölümüne geçin.
+3. openTO66'yı önce iPhone'da, sonra saatte açın ve [kurulumdan sonra](#kurulumdan-sonra) bölümüne geçin.
 
 ### Ücretsiz hesabın sınırları
 
@@ -194,7 +194,7 @@ Telefon paketini kabloyla (`.\adb devices` ile telefonun adını bulup `-s` ile)
 | Telefon saati görmüyor | İki paketin imzası aynı mı bakın: `apksigner verify --print-certs <dosya>.apk` çıktısındaki SHA-256 değerleri aynı olmalıdır |
 | `Unable to establish loopback connection` | [wear/README.md](../wear/README.md#derleme-ve-test) içindeki kısa geçici klasör ayarını kullanın |
 
-## İlk açılış
+## Kurulumdan sonra
 
 1. Telefonda openTO66'yı açın; giriş yapılmış ve dijital anahtar kurulmuş olmalıdır.
 2. Saat telefonun yanındayken saat uygulamasını açın ve Bluetooth iznini verin. Saat kendi anahtarını üretir, telefon onun için sertifika alır. Bunun için telefonda internet gerekir.
