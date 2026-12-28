@@ -4,6 +4,8 @@ import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opento66/src/diag/diag_log.dart';
+import 'package:opento66/src/charging/charging_providers.dart';
 import 'package:opento66/src/auth/auth_controller.dart';
 import 'package:opento66/src/auth/token_store.dart';
 import 'package:opento66/src/theme/app_theme.dart';
@@ -142,6 +144,18 @@ void main() {
       );
       await tester.pump();
     }
+
+    testWidgets('AC şarj gücü 22 kW seçilir; sürüm görünür', (tester) async {
+      await pumpSettings(tester);
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsScreen)),
+      );
+      expect(c.read(chargingPrefsProvider).acKw, 11);
+      await tester.tap(find.text('22 kW'));
+      await tester.pumpAndSettle();
+      expect(c.read(chargingPrefsProvider).acKw, 22);
+      expect(find.text(kDiagAppVersion), findsOneWidget);
+    });
 
     testWidgets('"Yakınken bağlan" dokununca kapanır, yeniden açılır', (
       tester,

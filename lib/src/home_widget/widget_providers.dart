@@ -29,7 +29,7 @@ WidgetSnapshot buildForegroundSnapshot({
   now: now,
   soc: summary.batteryPercent,
   rangeKm: summary.range?.raw,
-  charging: charge?.isCharging ?? summary.isCharging,
+  charging: charge?.isActive ?? summary.isCharging,
   powerKw: charge?.powerKw,
   finishAt: charge?.eta?.finishAt,
   targetPercent: charge?.targetPercent,

@@ -460,9 +460,11 @@ class SiriActions {
       now: _now(),
       targetPercent: prefs.targetPercent,
       pricePerKwh: prefs.pricePerKwh,
+      dcPricePerKwh: prefs.dcPricePerKwh,
+      acKw: prefs.acKw,
     );
     final age = _age(_dataTime(s));
-    if (!snap.isCharging) {
+    if (!snap.isActive) {
       return SiriReply(true, 'Araç şu anda şarj olmuyor.$age');
     }
     final soc = snap.soc;

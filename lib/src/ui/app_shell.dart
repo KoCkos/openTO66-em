@@ -14,7 +14,6 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../charging/charge_estimator.dart' show ChargePhase;
 import '../charging/charging_providers.dart' show chargeSnapshotProvider;
 import '../cloud/cloud_providers.dart';
 import '../theme/app_theme.dart';
@@ -60,8 +59,7 @@ class AppShell extends ConsumerWidget {
     });
 
     final charging =
-        ref.watch(chargeSnapshotProvider.select((s) => s?.phase)) ==
-        ChargePhase.charging;
+        ref.watch(chargeSnapshotProvider.select((s) => s?.isActive)) ?? false;
     final updates = ref.watch(
       otaStatusProvider.select((s) => s.valueOrNull?.totalUpdates ?? 0),
     );

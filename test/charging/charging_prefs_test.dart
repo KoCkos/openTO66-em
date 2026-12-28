@@ -76,17 +76,47 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final n = ChargingPrefsNotifier(prefs);
-      await n.setPrice(4.5);
+      await n.setPrices(4.5, null);
       expect(n.state.pricePerKwh, 4.5);
       expect(ChargingPrefsNotifier(prefs).state.pricePerKwh, 4.5);
       await n.setTarget(90);
       expect(n.state.pricePerKwh, 4.5, reason: 'hedef değişimi fiyatı silmez');
-      await n.setPrice(0);
+      await n.setPrices(0, null);
       expect(n.state.pricePerKwh, isNull);
       expect(ChargingPrefsNotifier(prefs).state.pricePerKwh, isNull);
-      await n.setPrice(double.nan);
+      await n.setPrices(double.nan, null);
       expect(n.state.pricePerKwh, isNull);
     });
+
+    test('hızlı şarj fiyatı ayrı saklanır, hedef değişince silinmez', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final n = ChargingPrefsNotifier(prefs);
+      await n.setPrices(4.5, 12.9);
+      await n.setTarget(80);
+      final read = ChargingPrefsNotifier(prefs).state;
+      expect(read.pricePerKwh, 4.5);
+      expect(read.dcPricePerKwh, 12.9);
+      await n.setPrices(4.5, null);
+      expect(ChargingPrefsNotifier(prefs).state.dcPricePerKwh, isNull);
+    });
+
+    test(
+      'AC gücü: varsayılan 11, 22 saklanır, başka değer yok sayılır',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final n = ChargingPrefsNotifier(prefs);
+        expect(n.state.acKw, 11);
+        await n.setAcKw(22);
+        await n.setAcKw(50);
+        await n.setPrices(4.5, 12.9);
+        await n.setTarget(80);
+        final read = ChargingPrefsNotifier(prefs).state;
+        expect(read.acKw, 22);
+        expect(read.dcPricePerKwh, 12.9);
+      },
+    );
 
     test('parsePrice: virgül/nokta, geçersiz → null', () {
       expect(parsePrice('4,50'), 4.5);

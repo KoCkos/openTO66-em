@@ -20,6 +20,8 @@ class ChargePrefKeys {
   static const sessions = 'charging.sessions';
   static const targetPercent = 'charging.targetPercent';
   static const pricePerKwh = 'charging.pricePerKwh';
+  static const dcPricePerKwh = 'charging.dcPricePerKwh';
+  static const acKw = 'charging.acKw';
 }
 
 /// Örnek ve oturum deposu. [prefs] null ise yalnızca bellekte tutulur.
@@ -46,6 +48,10 @@ class ChargeSessionStore extends ChangeNotifier {
   final List<ChargeSample> _samples = [];
   final List<ChargeSession> _sessions = [];
 
+  /// Ayarlar'daki AC gücü; biten oturumun türü kapanırken buna göre yazılır.
+  int get _acKw =>
+      ChargeEstimator.sanitizeAcKw(_prefs?.getInt(ChargePrefKeys.acKw));
+
   /// Zaman sıralı örnekler (değiştirilemez görünüm).
   List<ChargeSample> get samples => List.unmodifiable(_samples);
 
@@ -61,7 +67,7 @@ class ChargeSessionStore extends ChangeNotifier {
     if (_samples.isNotEmpty && !sample.at.isAfter(_samples.last.at)) {
       return false;
     }
-    _closeIfEnded(sample.at);
+    _closeIfEnded(sample);
     _samples.add(sample);
     _prune();
     _save();
@@ -91,18 +97,24 @@ class ChargeSessionStore extends ChangeNotifier {
 
   // ---- Oturum kapatma ----
 
-  /// [nextAt] zamanlı yeni örnek, son şarj örneğinden 20 dk'dan fazla sonraysa
-  /// önceki oturumu kapatıp saklar (bitiş = son şarj örneği).
-  void _closeIfEnded(DateTime nextAt) {
+  /// [next] örneği, son şarj örneğinden 20 dk'dan fazla sonraysa önceki oturumu
+  /// kapatıp saklar (bitiş = son şarj örneği). Uygulama kapalıyken aynı şarj
+  /// sürdüyse kapatmaz.
+  void _closeIfEnded(ChargeSample next) {
     final cl = ChargeRun.clusters(_samples);
     if (cl.isEmpty) return;
     final last = cl.last;
     final lastCharge = _samples[last.$2];
-    if (nextAt.difference(lastCharge.at) <= kSessionGap) return;
+    if (next.at.difference(lastCharge.at) <= kSessionGap) return;
+    if (last.$2 == _samples.length - 1 &&
+        ChargeRun.continues(lastCharge, next)) {
+      return;
+    }
     if (_sessions.any((s) => s.endAt == lastCharge.at)) return; // zaten kayıtlı
     final session = ChargeEstimator.summarize(
       ChargeRun.ofCluster(_samples, last),
       capacityKwh: ChargeEstimator.capacityKwh(_samples),
+      acKw: _acKw,
     );
     if (session == null || !ChargeEstimator.isMeaningful(session)) return;
     _sessions.insert(0, session);
@@ -212,6 +224,7 @@ class ChargeSessionStore extends ChangeNotifier {
       final s = ChargeEstimator.summarize(
         ChargeRun.ofCluster(_samples, c),
         capacityKwh: cap,
+        acKw: _acKw,
       );
       if (s != null) rebuilt.add(s);
     }
@@ -253,7 +266,7 @@ class ChargeSessionStore extends ChangeNotifier {
   }
 
   /// Aralarında ≤ 20 dk olan parça oturumları birleştirir.
-  static List<ChargeSession> _mergeFragments(List<ChargeSession> list) {
+  List<ChargeSession> _mergeFragments(List<ChargeSession> list) {
     final sorted = [...list]..sort((a, b) => a.startAt.compareTo(b.startAt));
     final out = <ChargeSession>[];
     for (final s in sorted) {
@@ -267,7 +280,7 @@ class ChargeSessionStore extends ChangeNotifier {
     return out;
   }
 
-  static ChargeSession _join(ChargeSession a, ChargeSession b) {
+  ChargeSession _join(ChargeSession a, ChargeSession b) {
     double? sum(double? x, double? y) =>
         (x == null && y == null) ? null : (x ?? 0) + (y ?? 0);
     final kwh = sum(a.addedKwh, b.addedKwh);
@@ -281,7 +294,7 @@ class ChargeSessionStore extends ChangeNotifier {
       addedKwh: kwh,
       addedKm: sum(a.addedKm, b.addedKm),
       avgKw: avg,
-      type: ChargeEstimator.chargeType(avg),
+      type: ChargeEstimator.chargeType(avg, acKw: _acKw),
       startKnown: a.startKnown,
       interruptions: [
         ...a.interruptions,

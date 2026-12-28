@@ -48,7 +48,7 @@ Araç kaydındaki alanlar: `vinNumber`, `plateNumber`, `name`, `manufacture`, `m
 |---|---|---|
 | Batarya | `battery.content.batteryStateOfCharge.batteryStateOfChargeValue` | % |
 | Batarya enerjisi | `battery.content.batteryTotalEnergy.batteryTotalEnergyValue` | kWh |
-| Batarya sıcaklığı | `battery.content.temperature` | °C |
+| Batarya sıcaklığı | `battery.content.temperature` | °C. Bazı araçlarda hep 0 geliyor; uygulama 0'ı boş sayar ve göstermez |
 | 12 V batarya | `batteryPowerStatus.batteryPowerStatusContent.lowVoltageStateOfChargeValue.lowVoltageStateOfChargeValue` | % |
 | Menzil | `vehicleRange.content.estRange.range` | km |
 | Toplam mesafe | `odometerStatus.odometerStatusContent.odometer.odometerValue` | **metre** |

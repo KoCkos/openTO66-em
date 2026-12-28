@@ -4,6 +4,22 @@ import 'package:opento66/src/cloud/unit_convert.dart';
 import 'package:opento66/src/cloud/vin_service.dart';
 
 void main() {
+  test('batarya sıcaklığı 0 geliyorsa ölçüm sayılmaz', () {
+    UnitValue? read(Object? value) => VehicleSummary.fromApi(
+      vin: 'TESTVIN0000000001',
+      info: {
+        'telemetry': {
+          'battery': {
+            'content': {'temperature': value},
+          },
+        },
+      },
+    ).batteryTemperature;
+    expect(read(0), isNull);
+    expect(read(0.0), isNull);
+    expect(read(-2.5)!.value, -2.5);
+  });
+
   test('vehicleKey = sha256(vin) ilk 12 hex', () {
     // sha256("abc") = ba7816bf8f01cfea414140de5dae2223...
     expect(vehicleKeyFor('abc'), 'ba7816bf8f01');

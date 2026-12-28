@@ -114,6 +114,7 @@ class MonitorPipeline {
         samples: samples,
         now: now,
         targetPercent: target,
+        acKw: ChargeEstimator.sanitizeAcKw(_prefs.getInt(ChargePrefKeys.acKw)),
       ),
     );
   });

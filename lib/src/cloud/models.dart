@@ -316,10 +316,13 @@ class VehicleSummary {
       ),
       batteryEnergyKwh: energy1,
       batteryEnergyKwhRaw: energy,
-      batteryTemperature: convertTemperatureFromCelsius(
-        jsonAt(battery, ['temperature']),
-        tempPref,
-      ),
+      // Bazı araçlarda hep 0 geliyor: ölçüm değil, boş değer sayılır.
+      batteryTemperature: numberOrNull(jsonAt(battery, ['temperature'])) == 0
+          ? null
+          : convertTemperatureFromCelsius(
+              jsonAt(battery, ['temperature']),
+              tempPref,
+            ),
       lowVoltagePercent: lowV0,
       outsideTemp: convertTemperatureFromCelsius(
         jsonAt(telemetry, [...odo, 'outsideTemp', 'outsideTempValue']),

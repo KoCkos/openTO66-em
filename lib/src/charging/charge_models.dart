@@ -19,6 +19,14 @@ const Duration kSessionStartGap = Duration(minutes: 30);
 /// şarj örneği).
 const Duration kSessionGap = Duration(minutes: 20);
 
+/// Uygulama kapalıyken örnek alınmaz. Arada başka örnek yokken bu süreye kadar
+/// olan boşlukta enerji artmış ve araç yürümemişse aynı oturumdur.
+const Duration kSessionBridge = Duration(hours: 12);
+
+/// Araç bu süredir şarj bildirmiyorsa (kablo çıkmış ya da şarj durmuş olabilir)
+/// ekranda "Şarj durakladı" yazar; oturum [kSessionGap] dolana kadar kapanmaz.
+const Duration kPauseShown = Duration(minutes: 5);
+
 /// Kesintisiz ERROR bu süreyi aşarsa (oturum bittikten sonra) "Şarj hatası".
 const Duration kErrorHold = Duration(minutes: 10);
 
@@ -31,6 +39,7 @@ class ChargeSample {
     this.rangeKm,
     this.charging = false,
     this.chargeModeRaw,
+    this.odometerKm,
   });
 
   /// Telemetri zaman damgası (yoksa alım zamanı). Aynı `at` iki kez eklenmez.
@@ -51,6 +60,9 @@ class ChargeSample {
   /// Ham OBC şarj modu (`CHRGMODE_*`).
   final String? chargeModeRaw;
 
+  /// Toplam mesafe (km): iki örnek arasında araç yürüdü mü anlaşılsın diye.
+  final double? odometerKm;
+
   /// Araç özetinden örnek üretir. Zaman damgası: telemetri `lastSyncAt`,
   /// yoksa alım zamanı, o da yoksa [fallbackNow].
   factory ChargeSample.fromSummary(VehicleSummary s, {DateTime? fallbackNow}) {
@@ -67,6 +79,7 @@ class ChargeSample {
       rangeKm: s.range?.raw,
       charging: s.isCharging,
       chargeModeRaw: s.chargeModeRaw,
+      odometerKm: s.odometer?.raw,
     );
   }
 
@@ -77,6 +90,7 @@ class ChargeSample {
     if (rangeKm != null) 'r': rangeKm,
     'c': charging ? 1 : 0,
     if (chargeModeRaw != null) 'm': chargeModeRaw,
+    if (odometerKm != null) 'o': odometerKm,
   };
 
   /// Bozuk girdide null döner.
@@ -88,6 +102,7 @@ class ChargeSample {
     final e = json['e'];
     final r = json['r'];
     final m = json['m'];
+    final o = json['o'];
     return ChargeSample(
       at: DateTime.fromMillisecondsSinceEpoch(t, isUtc: true).toLocal(),
       soc: s is num ? s.toInt() : null,
@@ -95,6 +110,7 @@ class ChargeSample {
       rangeKm: r is num ? r.toDouble() : null,
       charging: json['c'] == 1,
       chargeModeRaw: m is String ? m : null,
+      odometerKm: o is num ? o.toDouble() : null,
     );
   }
 
@@ -254,7 +270,8 @@ class ChargeSession {
 
 /// Bir şarj oturumunun örnekleri: ilk şarj örneğinden başlayıp (kısa kesintilerdeki
 /// şarj-dışı örnekler DAHİL) sona kadar. Ardışık şarj örnekleri arası
-/// [kSessionGap]'ten uzunsa farklı oturumdur.
+/// [kSessionGap]'ten uzunsa farklı oturumdur; uygulama kapalıyken süren şarj
+/// ([continues]) bunun dışındadır.
 class ChargeRun {
   const ChargeRun(this.samples, {required this.startKnown});
 
@@ -276,6 +293,21 @@ class ChargeRun {
 
   static const empty = ChargeRun(<ChargeSample>[], startKnown: false);
 
+  /// Art arda gelen iki şarj örneği arasında uygulama kapalıydı ama aynı şarj
+  /// sürüyordu: enerji makul hızda arttı ve araç yürümedi.
+  static bool continues(ChargeSample a, ChargeSample b) {
+    final gap = b.at.difference(a.at);
+    if (!a.charging || !b.charging || gap > kSessionBridge) return false;
+    final o1 = a.odometerKm;
+    final o2 = b.odometerKm;
+    if (o1 != null && o2 != null && (o2 - o1).abs() > 0.5) return false;
+    final e1 = a.energyKwh;
+    final e2 = b.energyKwh;
+    if (e1 == null || e2 == null) return false;
+    final kw = (e2 - e1) / (gap.inSeconds / 3600);
+    return kw >= 1 && kw <= 350;
+  }
+
   /// Şarj örneği kümeleri: (ilk şarj dizini, son şarj dizini).
   static List<(int, int)> clusters(List<ChargeSample> all) {
     final out = <(int, int)>[];
@@ -285,7 +317,8 @@ class ChargeRun {
       if (!all[i].charging) continue;
       if (start != null &&
           last != null &&
-          all[i].at.difference(all[last].at) <= kSessionGap) {
+          (all[i].at.difference(all[last].at) <= kSessionGap ||
+              (last == i - 1 && continues(all[last], all[i])))) {
         last = i;
       } else {
         if (start != null && last != null) out.add((start, last));

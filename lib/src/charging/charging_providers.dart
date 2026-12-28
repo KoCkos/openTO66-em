@@ -20,7 +20,7 @@ final chargeSessionStoreProvider = ChangeNotifierProvider<ChargeSessionStore>(
   (ref) => ChargeSessionStore(prefs: ref.watch(sharedPreferencesProvider)),
 );
 
-/// Hedef % (yalnızca tahmin) ve elektrik fiyatı.
+/// Hedef % (yalnızca tahmin) ve elektrik fiyatları.
 final chargingPrefsProvider =
     StateNotifierProvider<ChargingPrefsNotifier, ChargingPrefs>(
       (ref) => ChargingPrefsNotifier(ref.watch(sharedPreferencesProvider)),
@@ -39,5 +39,7 @@ final chargeSnapshotProvider = Provider.autoDispose<ChargeSnapshot?>((ref) {
     now: now,
     targetPercent: prefs.targetPercent,
     pricePerKwh: prefs.pricePerKwh,
+    dcPricePerKwh: prefs.dcPricePerKwh,
+    acKw: prefs.acKw,
   );
 });

@@ -19,11 +19,11 @@ Görüntülerdeki bütün veriler uydurmadır.
 ## Özellikler
 
 - **Araç durumu:** batarya, tahmini menzil, toplam kilometre, lastik basıncı, sıcaklık ve son veri zamanı; aracı haritada bulma
-- **Şarj:** tahmini güç, kalan süre, bitiş saati, oturum geçmişi ve kesinti uyarısı
+- **Şarj:** tahmini güç, kalan süre, bitiş saati, oturum geçmişi ve kesinti uyarısı. Ev/AC ve hızlı şarj (DC) için ayrı fiyatla tahmini maliyet; AC gücü 11 ya da 22 kW seçilir
 - **Klima:** telefondan veya saatten uzaktan açma, kapatma ve sıcaklık ayarı. Android'de aracın 15 dakikalık kapanmasından sonra yeniden açarak uzun süre tutma ve haftalık zamanlama; iPhone'da arka planda yalnızca hatırlatma
 - **Dijital anahtar:** Bluetooth ile kilit, bagaj ve çalıştırma. Uygulama açılınca daha önce bağlanılan araca kendiliğinden bağlanır (Ayarlar'dan kapatılabilir). Kurulumdan sonra internetsiz çalışır, süresi dolmadan kendiliğinden yenilenir
 - **Akıllı saat:** Apple Watch ve Wear OS uygulaması. Saat kendi anahtarıyla araca doğrudan bağlanır; kurulumdan sonra bunun için telefon veya internet gerekmez. Batarya, klima ve lastikleri gösterir, kadrana kısayol ekler, kapalı telefon uygulamasını uyandırabilir
-- **Sürüşler:** haftalık, aylık ve yıllık sürüş günlüğü; aylık içgörüler, geçen ay ve topluluk karşılaştırması. Elektrik fiyatını girerseniz yolculuk ve dönem başına tahmini maliyet (şarj kayıpları hariç)
+- **Sürüşler:** haftalık, aylık ve yıllık sürüş günlüğü; aylık içgörüler, geçen ay ve topluluk karşılaştırması. Ev/AC fiyatını girerseniz yolculuk ve dönem başına tahmini maliyet (şarj kayıpları hariç)
 - **Servis durumu:** açık iş emirleri, ilerleme ve servis geçmişi
 - **Destek kayıtları:** destek taleplerinin durumu ve geçmişi
 - **Rota:** harita uygulamasındaki **Paylaş** menüsünden hedefi doğrudan araca gönderme (Android), bağlantı yapıştırma
@@ -57,6 +57,7 @@ Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; y
 | Sürüş içgörüleri, servis durumu, destek kayıtları | Önceki sürümde gerçek hesapla denendi |
 | Uyuyan araçta klima | Bir Android telefon ve araçta tek dokunuşla 72 saniyede açıldı |
 | Bildirimler, Android widget'ları | Otomatik testlerden geçti |
+| Ayrı AC ve DC fiyatı, 22 kW AC seçeneği, uygulama kapalıyken süren şarjın tek oturum sayılması, "Şarj durakladı" | Otomatik testlerden geçti, **araçta denenmedi** |
 | Klima süresi (15 dakikadan uzun) ve zamanlama | Otomatik testlerden geçti, **araçta ve gerçek telefonda denenmedi** |
 | Açık cam, kapı ve bagaj kartı | Araçta camlar, bagaj ve sürücü kapısı görüldü; **diğer kapılar doğrulanmadı** |
 | Otomatik kilit | Araçta uygulama açıkken çalıştı; **telefon cepteyken, arka planda ve iPhone'da denenmedi** |

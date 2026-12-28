@@ -13,7 +13,7 @@
 ///  * Güç: enerji–zaman doğrusal regresyon eğimi (≥ 2 örnek, aralık ≥ 3 dk,
 ///    Δenerji ≥ 0.2 kWh). Olmazsa yüzde × kapasite ile aynı hesap (Δ% ≥ 1).
 ///  * Eğim ≤ 0 veya [maxPlausibleKw] üstü ise aykırı sayılıp reddedilir.
-///  * Tür: ≤ 11.5 kW AC (yavaş), üstü DC (hızlı).
+///  * Tür: seçilen AC gücüne (11 ya da 22 kW) kadar AC, üstü DC (hızlı).
 ///  * DC tahmininde %80 üstü güç ×0.35 (soğuma/taper varsayımı).
 library;
 
@@ -106,6 +106,7 @@ class ChargeSnapshot {
     this.pricePerKwh,
     this.dataAt,
     this.interruptions = const [],
+    this.paused = false,
   });
 
   final ChargePhase phase;
@@ -131,10 +132,16 @@ class ChargeSnapshot {
   /// Güncel oturumdaki kesintiler.
   final List<ChargeInterruption> interruptions;
 
+  /// Oturum açık ama araç [kPauseShown] süredir şarj bildirmiyor.
+  final bool paused;
+
   bool get isCharging => phase == ChargePhase.charging;
 
+  /// Şu anda enerji alıyor: oturum açık ve duraklamamış.
+  bool get isActive => isCharging && !paused;
+
   /// Şarj var ama güç henüz hesaplanamadı.
-  bool get measuring => isCharging && powerKw == null;
+  bool get measuring => isActive && powerKw == null;
 
   /// CHRGMODE_PRECHARGE.
   bool get isPrecharge => (rawMode ?? '').toUpperCase() == 'CHRGMODE_PRECHARGE';
@@ -150,8 +157,18 @@ abstract final class ChargeEstimator {
   static const double maxPlausibleKw = 350;
   static const double maxPlausibleKmPerHour = 2000;
 
-  /// AC / DC ayrım eşiği (kW).
-  static const double acMaxKw = 11.5;
+  /// Ayarlar'da seçilebilen AC şarj güçleri (kW); ilki varsayılandır.
+  static const List<int> acChoicesKw = [11, 22];
+
+  /// Saklı değer → AC gücü; yoksa ya da geçersizse varsayılan.
+  static int sanitizeAcKw(int? stored) =>
+      acChoicesKw.contains(stored) ? stored! : acChoicesKw.first;
+
+  /// AC / DC ayrım eşiği (kW): 11 → 11,5 ve 22 → 23.
+  static double acLimitKw(int acKw) => acKw * 23 / 22;
+
+  /// Oturumda bir kez bu güç görüldüyse şarj DC'dir (AC ölçümü bu kadar sapmaz).
+  static double dcCertainKw(int acKw) => acLimitKw(acKw) * 1.3;
 
   /// DC'de bu yüzdenin üstünde güç düşer.
   static const int taperFromPercent = 80;
@@ -262,11 +279,36 @@ abstract final class ChargeEstimator {
     return _plausible(slope, maxPlausibleKmPerHour) ? slope : null;
   }
 
-  /// ≤ 11.5 kW → AC (yavaş), üstü → DC (hızlı), null → bilinmiyor.
-  static ChargeType chargeType(double? kw) {
+  /// [acLimitKw]'a kadar AC (yavaş), üstü DC (hızlı), null → bilinmiyor.
+  static ChargeType chargeType(double? kw, {int acKw = 11}) {
     if (kw == null) return ChargeType.unknown;
-    return kw <= acMaxKw ? ChargeType.ac : ChargeType.dc;
+    return kw <= acLimitKw(acKw) ? ChargeType.ac : ChargeType.dc;
   }
+
+  /// Oturumun türü. DC'de batarya doldukça güç AC düzeyine iner; oturumda bir
+  /// kez hızlı şarj görüldüyse tür (ve fiyat) DC kalır.
+  static ChargeType sessionType(
+    List<ChargeSample> samples, {
+    double? capacityKwh,
+    int acKw = 11,
+  }) {
+    for (var end = 2; end <= samples.length; end++) {
+      final kw = powerKw(samples.sublist(0, end), capacityKwh: capacityKwh);
+      if (kw != null && kw >= dcCertainKw(acKw)) return ChargeType.dc;
+    }
+    return chargeType(powerKw(samples, capacityKwh: capacityKwh), acKw: acKw);
+  }
+
+  /// Türe göre kWh fiyatı. DC fiyatı girilmediyse tek fiyat geçerlidir;
+  /// girildiyse tür belli olana kadar null.
+  static double? priceFor(ChargeType type, {double? price, double? dcPrice}) =>
+      dcPrice == null
+      ? price
+      : switch (type) {
+          ChargeType.ac => price,
+          ChargeType.dc => dcPrice,
+          ChargeType.unknown => null,
+        };
 
   // -------------------------------------------------------------------------
   // ETA
@@ -283,6 +325,7 @@ abstract final class ChargeEstimator {
     required double? powerKw,
     required int targetPercent,
     required DateTime now,
+    int acKw = 11,
   }) {
     if (soc == null || capacityKwh == null || capacityKwh <= 0) return null;
     if (powerKw == null || powerKw <= 0) return null;
@@ -298,7 +341,7 @@ abstract final class ChargeEstimator {
 
     double hours;
     Duration? to80;
-    final isDc = chargeType(powerKw) == ChargeType.dc;
+    final isDc = chargeType(powerKw, acKw: acKw) == ChargeType.dc;
     if (isDc && pct < taperFromPercent) {
       final lowEnd = math.min(targetPercent, taperFromPercent).toDouble();
       final t1 = capacityKwh * (lowEnd - pct) / 100 / powerKw;
@@ -379,11 +422,16 @@ abstract final class ChargeEstimator {
   }
 
   /// Biten oturumun özeti. En az 2 şarj örneği yoksa null.
-  static ChargeSession? summarize(ChargeRun run, {double? capacityKwh}) {
+  static ChargeSession? summarize(
+    ChargeRun run, {
+    double? capacityKwh,
+    int acKw = 11,
+  }) {
     final s = run.samples;
     if (s.length < 2) return null;
     final t = totals(s, capacityKwh: capacityKwh);
     final elapsed = t.elapsed ?? Duration.zero;
+    final type = sessionType(s, capacityKwh: capacityKwh, acKw: acKw);
     double? avg;
     if (t.addedKwh != null && t.addedKwh! > 0 && elapsed >= minSpan) {
       final v = t.addedKwh! / (elapsed.inSeconds / 3600);
@@ -397,7 +445,7 @@ abstract final class ChargeEstimator {
       addedKwh: t.addedKwh,
       addedKm: t.addedKm,
       avgKw: avg,
-      type: chargeType(avg),
+      type: type == ChargeType.dc ? type : chargeType(avg, acKw: acKw),
       startKnown: run.startKnown,
       interruptions: interruptions(s, includeOngoing: false),
     );
@@ -485,6 +533,8 @@ abstract final class ChargeEstimator {
     required DateTime now,
     int targetPercent = 100,
     double? pricePerKwh,
+    double? dcPricePerKwh,
+    int acKw = 11,
   }) {
     // Özetin kendi örneğini (henüz depoya yazılmamış olabilir) sona ekle.
     final current = ChargeSample.fromSummary(summary, fallbackNow: now);
@@ -494,7 +544,14 @@ abstract final class ChargeEstimator {
     ];
     final run = ChargeRun.trailing(all);
     final phase = _phase(summary, all, run);
-    final active = phase == ChargePhase.charging;
+    final charging = phase == ChargePhase.charging;
+    final lastCharge = run.lastCharge;
+    final paused =
+        charging &&
+        !summary.isCharging &&
+        lastCharge != null &&
+        all.last.at.difference(lastCharge.at) >= kPauseShown;
+    final active = charging && !paused;
 
     final capacity = capacityKwh(
       all,
@@ -502,6 +559,10 @@ abstract final class ChargeEstimator {
       model: summary.model,
     );
     final power = active ? powerKw(run.samples, capacityKwh: capacity) : null;
+    final type = charging
+        ? sessionType(run.samples, capacityKwh: capacity, acKw: acKw)
+        : ChargeType.unknown;
+    final price = priceFor(type, price: pricePerKwh, dcPrice: dcPricePerKwh);
     final energy = summary.batteryEnergyKwhRaw ?? summary.batteryEnergyKwh;
     return ChargeSnapshot(
       phase: phase,
@@ -512,7 +573,7 @@ abstract final class ChargeEstimator {
       rangeKm: summary.range?.raw,
       capacityKwh: capacity,
       powerKw: power,
-      type: chargeType(power),
+      type: type,
       rangeRateKmPerHour: active ? rangeRateKmPerHour(run.samples) : null,
       eta: active
           ? eta(
@@ -522,17 +583,15 @@ abstract final class ChargeEstimator {
               powerKw: power,
               targetPercent: targetPercent,
               now: now,
+              acKw: acKw,
             )
           : null,
-      totals: totals(
-        run.samples,
-        capacityKwh: capacity,
-        pricePerKwh: pricePerKwh,
-      ),
+      totals: totals(run.samples, capacityKwh: capacity, pricePerKwh: price),
       run: run,
-      pricePerKwh: pricePerKwh,
+      paused: paused,
+      pricePerKwh: price ?? pricePerKwh ?? dcPricePerKwh,
       dataAt: DateTime.tryParse(summary.lastSyncAt ?? '') ?? summary.fetchedAt,
-      interruptions: active
+      interruptions: charging
           ? interruptions(run.samples, targetPercent: targetPercent)
           : const [],
     );

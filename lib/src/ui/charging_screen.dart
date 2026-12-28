@@ -71,7 +71,7 @@ class ChargingScreen extends ConsumerWidget {
             )
           else ...[
             // --- Araç: şarjdayken yandan, kapak açık ve fiş takılı ---
-            if (snap?.phase == ChargePhase.charging)
+            if (snap?.isActive ?? false)
               CarStage(
                 model: ref.watch(carModelProvider),
                 color: ref.watch(carColorProvider),
@@ -142,9 +142,7 @@ class ChargingScreen extends ConsumerWidget {
                   icon: CupertinoIcons.tag_fill,
                   iconColor: RowIconColors.route,
                   title: 'Elektrik fiyatı',
-                  value: prefs.pricePerKwh == null
-                      ? 'Ekle'
-                      : '${fmtDecimal(prefs.pricePerKwh!, digits: 2)} ₺/kWh',
+                  value: _priceLabel(prefs),
                   chevron: true,
                   onTap: () => editElectricityPrice(context, ref),
                 ),
@@ -159,7 +157,7 @@ class ChargingScreen extends ConsumerWidget {
 
             // --- Geçmiş oturumlar ---
             const SectionLabel('Geçmiş oturumlar'),
-            _History(sessions: store.sessions, now: now),
+            _History(sessions: store.sessions, prefs: prefs, now: now),
           ],
           const SizedBox(height: 12),
           const NoteCard(
@@ -172,6 +170,19 @@ class ChargingScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "4,86 ₺/kWh", iki fiyat varsa "AC 4,86 · DC 12,90 ₺".
+String _priceLabel(ChargingPrefs p) {
+  final ac = p.pricePerKwh;
+  final dc = p.dcPricePerKwh;
+  if (dc == null) {
+    return ac == null ? 'Ekle' : '${fmtDecimal(ac, digits: 2)} ₺/kWh';
+  }
+  return [
+    if (ac != null) 'AC ${fmtDecimal(ac, digits: 2)}',
+    'DC ${fmtDecimal(dc, digits: 2)} ₺',
+  ].join(' · ');
 }
 
 // ---------------------------------------------------------------------------
@@ -189,6 +200,11 @@ class _StatusChips extends StatelessWidget {
     final s = snap;
     if (s == null) return const SizedBox(height: 26);
     final status = switch (s.phase) {
+      ChargePhase.charging when s.paused => const StatusChip(
+        key: Key('charge_status_chip'),
+        label: 'Şarj durakladı',
+        icon: CupertinoIcons.pause_fill,
+      ),
       ChargePhase.charging => StatusChip(
         key: const Key('charge_status_chip'),
         label: s.isPrecharge ? 'Şarj başlıyor' : 'Şarj oluyor',
@@ -217,7 +233,7 @@ class _StatusChips extends StatelessWidget {
         : switch (s.type) {
             ChargeType.ac => 'AC · yavaş',
             ChargeType.dc => 'DC · hızlı',
-            ChargeType.unknown => 'Ölçülüyor',
+            ChargeType.unknown => s.paused ? null : 'Ölçülüyor',
           };
     return Wrap(
       spacing: 8,
@@ -244,7 +260,7 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = snap;
-    final charging = s?.isCharging ?? false;
+    final charging = s?.isActive ?? false;
     const (String?, String?) dash = (null, null);
     (String?, String?) cell(String? value, [String? unit]) => (value, unit);
 
@@ -694,13 +710,29 @@ class _LastChargeTrip extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _History extends StatelessWidget {
-  const _History({required this.sessions, required this.now});
+  const _History({
+    required this.sessions,
+    required this.prefs,
+    required this.now,
+  });
 
   final List<ChargeSession> sessions;
+  final ChargingPrefs prefs;
   final DateTime now;
 
   @override
   Widget build(BuildContext context) {
+    // Bugünkü fiyatla tahmin; oturumla birlikte fiyat saklanmaz.
+    String? cost(ChargeSession e) {
+      final price = ChargeEstimator.priceFor(
+        e.type,
+        price: prefs.pricePerKwh,
+        dcPrice: prefs.dcPricePerKwh,
+      );
+      final kwh = e.addedKwh;
+      return price == null || kwh == null ? null : '≈ ${fmtLira(kwh * price)}';
+    }
+
     if (sessions.isEmpty) {
       return const NoteCard(
         key: Key('charge_history_empty'),
@@ -721,6 +753,7 @@ class _History extends StatelessWidget {
                 fmtDayTime(e.startAt, now: now),
                 if (e.addedKwh != null) fmtKwh(e.addedKwh!, signed: true),
                 if (e.avgKw != null) fmtKw(e.avgKw!),
+                cost(e),
                 switch (e.type) {
                   ChargeType.ac => 'AC',
                   ChargeType.dc => 'DC',

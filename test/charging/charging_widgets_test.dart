@@ -604,6 +604,47 @@ void main() {
       expect(find.text('Maliyet (tahmini)'), findsOneWidget);
     });
 
+    testWidgets('hızlı şarj fiyatı ayrı girilir, satırda ikisi görünür', (
+      tester,
+    ) async {
+      final c = await pumpScreen(tester);
+      Future<void> enter(String key, String text) =>
+          tester.enterText(find.byKey(Key(key)), text);
+      await tester.ensureVisible(find.byKey(const Key('charge_price_row')));
+      await tester.tap(find.byKey(const Key('charge_price_row')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await enter('charge_price_field', '4,86');
+      await enter('charge_dc_price_field', 'abc');
+      await tester.tap(find.byKey(const Key('charge_price_save')));
+      await tester.pump();
+      expect(find.text('Geçerli bir sayı gir (ör. 4,50).'), findsOneWidget);
+      await enter('charge_dc_price_field', '12,9');
+      await tester.tap(find.byKey(const Key('charge_price_save')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(c.read(chargingPrefsProvider).dcPricePerKwh, 12.9);
+      expect(find.text('AC 4,86 · DC 12,90 ₺'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('şarj kesilince "Şarj durakladı" yazar, güç gösterilmez', (
+      tester,
+    ) async {
+      final store = ChargeSessionStore();
+      for (final s in linearCharge(kw: 11, count: 14)) {
+        store.add(s);
+      }
+      await pumpScreen(
+        tester,
+        store: store,
+        summary: _summary(raw: 'CHRGMODE_STANDBY', charging: false),
+      );
+      expect(find.text('Şarj durakladı'), findsOneWidget);
+      expect(find.text('Şarj oluyor'), findsNothing);
+      expect(find.text('Ölçülüyor…'), findsNothing);
+    });
+
     testWidgets('geçersiz fiyat kaydedilmez', (tester) async {
       final c = await pumpScreen(tester);
       await tester.ensureVisible(find.byKey(const Key('charge_price_row')));

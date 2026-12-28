@@ -76,8 +76,9 @@ class _VehicleDetailBody extends ConsumerWidget {
     final color = ref.watch(carColorProvider);
     final now = ref.watch(clockProvider)();
     // Faz, süren oturumu (kısa STANDBY/ERROR kesintileri dahil) bilen analizden gelir.
-    final phase = ref.watch(chargeSnapshotProvider)?.phase ?? ChargePhase.none;
-    final charging = phase == ChargePhase.charging;
+    final snap = ref.watch(chargeSnapshotProvider);
+    final phase = snap?.phase ?? ChargePhase.none;
+    final charging = snap?.isActive ?? false;
     final openings = ref.watch(lastOpeningsProvider);
     final linked = ref.watch(vehicleLinkProvider.select((l) => l.connected));
 

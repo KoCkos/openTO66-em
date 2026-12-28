@@ -29,6 +29,7 @@ class ChargingCard extends ConsumerWidget {
     final t = context.tokens;
 
     final (Color accent, String title) = switch (snap.phase) {
+      ChargePhase.charging when snap.paused => (t.label2, 'Şarj durakladı'),
       ChargePhase.charging => (
         t.green,
         snap.isPrecharge ? 'Şarj başlıyor' : 'Şarj oluyor',
@@ -57,12 +58,14 @@ class ChargingCard extends ConsumerWidget {
               ),
             ),
           ),
-          if (snap.isCharging) _TypeChip(snap: snap),
+          if (snap.isActive) _TypeChip(snap: snap),
         ],
       ),
       if (snap.isCharging) ...[
-        const SizedBox(height: 10),
-        _PowerLine(snap: snap),
+        if (snap.isActive) ...[
+          const SizedBox(height: 10),
+          _PowerLine(snap: snap),
+        ],
         ..._etaLines(context, snap),
         ..._miniStats(context, snap),
       ],

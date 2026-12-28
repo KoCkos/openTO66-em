@@ -12,6 +12,9 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
+import '../charging/charge_estimator.dart' show ChargeEstimator;
+import '../charging/charging_providers.dart';
+import '../diag/diag_log.dart' show kDiagAppVersion;
 import '../notifications/notification_providers.dart';
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
@@ -121,6 +124,10 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
 
+        // --- Şarj ---
+        const SectionLabel('AC şarj gücü'),
+        const _AcPowerPicker(),
+
         // --- API ---
         const SectionLabel('API'),
         GroupedList(
@@ -182,6 +189,20 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: 'Sorun bildirirken gönderilecek dosya',
               chevron: true,
               onTap: () => context.push(AppRoutes.diagnostics),
+            ),
+          ],
+        ),
+
+        // --- Uygulama ---
+        const SectionLabel('Uygulama'),
+        const GroupedList(
+          children: [
+            ListRow(
+              key: Key('app_version_row'),
+              icon: CupertinoIcons.info_circle_fill,
+              iconColor: RowIconColors.neutral,
+              title: 'Sürüm',
+              value: kDiagAppVersion,
             ),
           ],
         ),
@@ -403,6 +424,49 @@ class _ThemeModeCard extends ConsumerWidget {
             if (m != null) ref.read(themeModeProvider.notifier).set(m);
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Aracın AC gücü: 11 ya da 22 kW. Üstündeki güç hızlı şarj (DC) sayılır.
+class _AcPowerPicker extends ConsumerWidget {
+  const _AcPowerPicker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    return GlassCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CupertinoSlidingSegmentedControl<int>(
+            key: const Key('ac_power_segment'),
+            groupValue: ref.watch(chargingPrefsProvider).acKw,
+            backgroundColor: t.fill,
+            thumbColor: t.segmentThumb,
+            children: {
+              for (final kw in ChargeEstimator.acChoicesKw)
+                kw: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text('$kw kW', style: t.segmentLabel),
+                ),
+            },
+            onValueChanged: (kw) {
+              if (kw != null) {
+                ref.read(chargingPrefsProvider.notifier).setAcKw(kw);
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Bu gücün üstü hızlı şarj (DC) sayılır; şarj türü, maliyet ve kalan '
+            'süre buna göre hesaplanır. 22 kW AC ile şarj ediyorsanız 22 kW '
+            'seçin. Geçmiş oturumların türü değişmez.',
+            style: t.note,
+          ),
+        ],
       ),
     );
   }
