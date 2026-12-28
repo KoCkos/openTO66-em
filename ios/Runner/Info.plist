@@ -47,11 +47,34 @@
 	<array>
 		<string>fetch</string>
 		<string>processing</string>
+		<string>bluetooth-central</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>openTO66</string>
+	<!-- Siri cümlelerinde uygulama adı yerine söylenebilecek adlar (en çok 3). -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Elektrikli aracımı</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Elektrikli aracım</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Arabamı</string>
+		</dict>
+	</array>
+	<!-- Siri cümleleri Türkçedir (tr.lproj/AppShortcuts.strings). -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>tr</string>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

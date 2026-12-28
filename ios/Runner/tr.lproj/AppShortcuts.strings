@@ -1,0 +1,43 @@
+/* Siri cümleleri. Anahtar, SiriIntents.swift'teki cümlenin aynısıdır. */
+
+"${applicationName} ile klimayı aç" = "${applicationName} ile klimayı aç";
+"${applicationName} ile aracı ısıt" = "${applicationName} ile aracı ısıt";
+"${applicationName} ile aracı soğut" = "${applicationName} ile aracı soğut";
+"${applicationName} klimasını aç" = "${applicationName} klimasını aç";
+"${applicationName} ısıt" = "${applicationName} ısıt";
+"${applicationName} klimasını ${temperature} yap" = "${applicationName} klimasını ${temperature} yap";
+"${applicationName} ile klimayı ${temperature} yap" = "${applicationName} ile klimayı ${temperature} yap";
+
+"${applicationName} ile klimayı kapat" = "${applicationName} ile klimayı kapat";
+"${applicationName} klimasını kapat" = "${applicationName} klimasını kapat";
+"${applicationName} ile ısıtmayı kapat" = "${applicationName} ile ısıtmayı kapat";
+
+"${applicationName} şarjı kaç" = "${applicationName} şarjı kaç";
+"${applicationName} ile batarya durumu" = "${applicationName} ile batarya durumu";
+"${applicationName} menzili kaç" = "${applicationName} menzili kaç";
+"${applicationName} bataryası yüzde kaç" = "${applicationName} bataryası yüzde kaç";
+
+"${applicationName} şarjı ne zaman biter" = "${applicationName} şarjı ne zaman biter";
+"${applicationName} ile şarj ne zaman biter" = "${applicationName} ile şarj ne zaman biter";
+"${applicationName} şarj bitiş saati" = "${applicationName} şarj bitiş saati";
+
+"${applicationName} ile aracı kilitle" = "${applicationName} ile aracı kilitle";
+"${applicationName} kilitle" = "${applicationName} kilitle";
+"${applicationName} kapılarını kilitle" = "${applicationName} kapılarını kilitle";
+
+"${applicationName} ile kilidi aç" = "${applicationName} ile kilidi aç";
+"${applicationName} kilidini aç" = "${applicationName} kilidini aç";
+"${applicationName} ile aracın kilidini aç" = "${applicationName} ile aracın kilidini aç";
+
+"${applicationName} ile bagajı aç" = "${applicationName} ile bagajı aç";
+"${applicationName} bagajını aç" = "${applicationName} bagajını aç";
+
+"${applicationName} ile bagajı kapat" = "${applicationName} ile bagajı kapat";
+"${applicationName} bagajını kapat" = "${applicationName} bagajını kapat";
+
+"${applicationName} ile aracı çalıştır" = "${applicationName} ile aracı çalıştır";
+"${applicationName} çalıştır" = "${applicationName} çalıştır";
+
+"${applicationName} durumu" = "${applicationName} durumu";
+"${applicationName} ile araç durumu" = "${applicationName} ile araç durumu";
+"${applicationName} içi kaç derece" = "${applicationName} içi kaç derece";

@@ -186,6 +186,24 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
 
+        // --- Siri ---
+        if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+          const SectionLabel('Siri'),
+          GroupedList(
+            children: [
+              ListRow(
+                key: const Key('siri_row'),
+                icon: CupertinoIcons.mic_fill,
+                iconColor: t.blue,
+                title: 'Siri ve Kestirmeler',
+                subtitle: 'Sesle söyleyebilecekleriniz',
+                chevron: true,
+                onTap: () => context.push(AppRoutes.siri),
+              ),
+            ],
+          ),
+        ],
+
         // --- Widget'lar ---
         const SectionLabel("Widget'lar"),
         NoteCard(

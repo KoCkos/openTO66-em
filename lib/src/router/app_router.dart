@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
+import '../siri/siri_screen.dart';
 import '../ui/diagnostics_screen.dart';
 import '../ui/api_screen.dart';
 import '../ui/app_shell.dart';
@@ -65,6 +66,7 @@ class AppRoutes {
   static const more = '/vehicle/more';
   static const supportTickets = '/support';
   static const settings = '/settings';
+  static const siri = '/settings/siri';
   static const notifications = '/settings/notifications';
   static const diagnostics = '/settings/diagnostics';
 
@@ -261,6 +263,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.settings,
         pageBuilder: (_, s) => push(s, const SettingsScreen()),
         routes: [
+          GoRoute(
+            path: 'siri',
+            pageBuilder: (_, s) => push(s, const SiriScreen()),
+          ),
           GoRoute(
             path: 'notifications',
             pageBuilder: (_, s) => push(s, const NotificationsSettingsScreen()),

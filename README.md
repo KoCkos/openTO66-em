@@ -23,13 +23,14 @@ Görüntülerdeki bütün veriler uydurmadır.
 - **Klima:** telefondan veya saatten uzaktan açma, kapatma ve sıcaklık ayarı. Android'de aracın 15 dakikalık kapanmasından sonra yeniden açarak uzun süre tutma ve haftalık zamanlama; iPhone'da arka planda yalnızca hatırlatma
 - **Dijital anahtar:** Bluetooth ile kilit, bagaj ve çalıştırma. Uygulama açılınca daha önce bağlanılan araca kendiliğinden bağlanır (Ayarlar'dan kapatılabilir). Kurulumdan sonra internetsiz çalışır, süresi dolmadan kendiliğinden yenilenir
 - **Akıllı saat:** Apple Watch ve Wear OS uygulaması. Saat kendi anahtarıyla araca doğrudan bağlanır; kurulumdan sonra bunun için telefon veya internet gerekmez. Batarya, klima ve lastikleri gösterir, kadrana kısayol ekler, kapalı telefon uygulamasını uyandırabilir
-- **Sürüşler:** haftalık, aylık ve yıllık sürüş günlüğü; aylık içgörüler, geçen ay ve topluluk karşılaştırması
+- **Sürüşler:** haftalık, aylık ve yıllık sürüş günlüğü; aylık içgörüler, geçen ay ve topluluk karşılaştırması. Elektrik fiyatını girerseniz yolculuk ve dönem başına tahmini maliyet (şarj kayıpları hariç)
 - **Servis durumu:** açık iş emirleri, ilerleme ve servis geçmişi
 - **Destek kayıtları:** destek taleplerinin durumu ve geçmişi
 - **Rota:** harita uygulamasındaki **Paylaş** menüsünden hedefi doğrudan araca gönderme (Android), bağlantı yapıştırma
 - **Ana ekran widget'ları:** araç, batarya halkası, şarj, klima, lastikler ve kısayollar
 - **Açık bırakılanlar:** Bluetooth'tan okunan açık cam, kapı ve bagaj ana ekranda kontrollerin altında görünür; bağlantı kopunca son görülen saatiyle kalır. Yalnızca bir şey açıkken çıkar
 - **Bildirimler:** şarj, düşük batarya, güncelleme ve uygulamadan çıkarken açık kalan cam, kapı veya bagaj uyarıları. Uygulama kapalıyken araç okunmaz
+- **Otomatik kilit** (isteğe bağlı, başta kapalı): telefon araçtan uzaklaşınca kilit komutunu, uzaklaşıp geri dönünce (ayrıca açarsanız) kilit açma komutunu bir kez gönderir. Gerçek araçta henüz denenmedi ([sınırlar ve riskler](docs/BLUETOOTH.md#otomatik-kilit))
 - **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken günlüğü dosya olarak tek dokunuşla paylaşma veya kaydetme (Android: İndirilenler, iPhone: Dosyalar). Sunucu istekleri adresle değil, API dosyasındaki alan adıyla (`paths.vehicleInfo` gibi) yazılır. Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez. Gerçek cihazda henüz denenmedi
 - Açık ve koyu tema
 
@@ -119,6 +120,7 @@ Kodu ve belgeleri kendi uygulamanız için kullanabilirsiniz. Başlangıç nokta
 | [Akıllı saat](docs/SAAT.md) | Telefon ile saat arasındaki mesajlar ve kurallar |
 | [Widget'lar](docs/WIDGETLAR.md) | Widget ve saat kadranı sözleşmesi |
 | [iPhone ve Apple Watch](docs/IOS.md) | Derleme, imzalama, bilinen sorunlar |
+| [Siri ve Kestirmeler](docs/SIRI.md) | Sesli komutlar, güvenlik kuralları, yeni eylem ekleme |
 | [API dosyası](docs/API-DOSYASI.md) | Sunucu bilgilerinin biçimi |
 
 Belgelerdeki örnek baytlar testlerde kodla karşılaştırılır.

@@ -20,6 +20,7 @@ import 'src/core/api_profile.dart';
 import 'src/diag/diag_platform.dart';
 import 'src/router/app_router.dart';
 import 'src/secure_key/secure_key_channel.dart';
+import 'src/siri/siri_bridge.dart';
 import 'src/theme/app_theme.dart';
 import 'src/ui/appearance/appearance_providers.dart';
 import 'src/climate/climate_entry.dart';
@@ -134,6 +135,11 @@ Future<void> runOpenTo66({List<Override> overrides = const []}) async {
 @pragma('vm:entry-point')
 Future<void> watchWakeMain() => runWatchWake();
 
+/// Siri ya da Kestirmeler isteği uygulamayı ekransız açtıysa çalışır
+/// (`ios/Runner/SiriBridge.swift`).
+@pragma('vm:entry-point')
+Future<void> siriMain() => runSiriWake();
+
 /// Kök uygulama: açılışta saklı oturumu yükler, router + açık/koyu tema
 /// (varsayılan: sistem teması).
 class OpenTo66App extends ConsumerStatefulWidget {
@@ -170,7 +176,9 @@ class _OpenTo66AppState extends ConsumerState<OpenTo66App> {
       builder: (context, child) => MonitorLifecycleHost(
         child: ClimateHost(
           child: WalkAwayHost(
-            child: WatchLifecycleHost(child: child ?? const SizedBox.shrink()),
+            child: WatchLifecycleHost(
+              child: SiriHost(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),

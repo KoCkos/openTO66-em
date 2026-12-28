@@ -42,6 +42,10 @@
 		5A11C0DE000000000000002E /* OpenTo66WatchCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A11C0DE000000000000002D /* OpenTo66WatchCore */; };
 		5A11C0DE0000000000000029 /* OpenTo66Watch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000023 /* OpenTo66Watch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A11ACCE55000000000000E1 /* WatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11ACCE55000000000000E2 /* WatchInbox.swift */; };
+		5A11ACCE55000000000000F1 /* SiriBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11ACCE55000000000000F2 /* SiriBridge.swift */; };
+		5A11ACCE55000000000000F3 /* SiriIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11ACCE55000000000000F4 /* SiriIntents.swift */; };
+		5A11ACCE55000000000000F5 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A11ACCE55000000000000F6 /* AppShortcuts.strings */; };
+		5A11ACCE55000000000000F8 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5A11ACCE55000000000000F9 /* AppIntents.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		5A11FACE0000000000000101 /* BatteryFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11FACE0000000000000100 /* BatteryFace.swift */; };
 		5A11FACE0000000000000103 /* FaceTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11FACE0000000000000102 /* FaceTimeline.swift */; };
 		5A11FACE0000000000000107 /* KeyFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11FACE0000000000000106 /* KeyFace.swift */; };
@@ -182,6 +186,10 @@
 		5A11C0DE0000000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5A11C0DE0000000000000023 /* OpenTo66Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenTo66Watch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A11ACCE55000000000000E2 /* WatchInbox.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchInbox.swift; sourceTree = "<group>"; };
+		5A11ACCE55000000000000F2 /* SiriBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SiriBridge.swift; sourceTree = "<group>"; };
+		5A11ACCE55000000000000F4 /* SiriIntents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SiriIntents.swift; sourceTree = "<group>"; };
+		5A11ACCE55000000000000F7 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		5A11ACCE55000000000000F9 /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		5A11FACE0000000000000100 /* BatteryFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryFace.swift; sourceTree = "<group>"; };
 		5A11FACE0000000000000102 /* FaceTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceTimeline.swift; sourceTree = "<group>"; };
 		5A11FACE0000000000000104 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -211,6 +219,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+				5A11ACCE55000000000000F8 /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -298,6 +307,10 @@
 				5A11ACCE55000000000000C2 /* BluetoothAccessPlugin.swift */,
 				5A11ACCE55000000000000B2 /* LegacyLoginPlugin.swift */,
 				5A11ACCE55000000000000E2 /* WatchInbox.swift */,
+				5A11ACCE55000000000000F2 /* SiriBridge.swift */,
+				5A11ACCE55000000000000F4 /* SiriIntents.swift */,
+				5A11ACCE55000000000000F6 /* AppShortcuts.strings */,
+				5A11ACCE55000000000000F9 /* AppIntents.framework */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -540,6 +553,7 @@
 			knownRegions = (
 				en,
 				Base,
+				tr,
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
 			packageReferences = (
@@ -575,6 +589,7 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+				5A11ACCE55000000000000F5 /* AppShortcuts.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -656,6 +671,8 @@
 				5A11ACCE55000000000000C1 /* BluetoothAccessPlugin.swift in Sources */,
 				5A11ACCE55000000000000B1 /* LegacyLoginPlugin.swift in Sources */,
 				5A11ACCE55000000000000E1 /* WatchInbox.swift in Sources */,
+				5A11ACCE55000000000000F1 /* SiriBridge.swift in Sources */,
+				5A11ACCE55000000000000F3 /* SiriIntents.swift in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -753,6 +770,14 @@
 				97C147001CF9000F007C117D /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		5A11ACCE55000000000000F6 /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				5A11ACCE55000000000000F7 /* tr */,
+			);
+			name = AppShortcuts.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

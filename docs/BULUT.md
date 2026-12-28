@@ -156,6 +156,8 @@ Yalnızca okunur, araç sunucusundadır.
 - Yolculuk kaydı: `journey_id`, `start_ts`, `end_ts`, `total_distance_km`, `total_kwh_consumed`, `duration_min`, `avg_speed_kmh`, `avg_kwh_per_100km`, `end_soc_pct`, `journey_score`, `start_location`, `end_location`.
 - Yolculuk kimliği şasi numarası içerebilir; ekranda ve kayıtlarda göstermeyin.
 
+Dönem yanıtından toplam enerji okunmaz; uygulama `total_km` × `avg_kwh_per_100km` / 100 ile hesaplar (yüklenen yolculuk listesi eksik olabilir). Maliyet, girilen tek bir ₺/kWh fiyatıyla telefonda hesaplanır: [drive_cost.dart](../lib/src/ui/drive_cost.dart).
+
 Bütün alanlar: [drive_models.dart](../lib/src/cloud/drive_models.dart). `navJourneys` ise navigasyon sunucusundaki eski rota kayıtlarıdır ve bütün sürüşleri içermez.
 
 ### Sürüş içgörüleri

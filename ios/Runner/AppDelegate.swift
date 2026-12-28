@@ -1,3 +1,4 @@
+import AppIntents
 import CoreLocation
 import Flutter
 import UIKit
@@ -30,6 +31,11 @@ import workmanager_apple
     // Saatten gelen istek uygulamayı arka planda açmış olabilir.
     WatchInbox.shared.start()
 
+    // Siri cümlelerindeki sıcaklık değerleri sisteme bildirilir.
+    if #available(iOS 16.0, *) {
+      AracKisayollari.updateAppShortcutParameters()
+    }
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -50,6 +56,10 @@ import workmanager_apple
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PlaceFinder") {
       PlaceFinder.register(with: registrar)
+    }
+    // WatchInbox'tan önce: ekransız motoru Siri kullanmıyorsa o kapatır.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SiriBridge") {
+      SiriBridge.shared.attachApp(to: registrar.messenger())
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WatchInbox") {
       WatchInbox.shared.attach(to: registrar.messenger())

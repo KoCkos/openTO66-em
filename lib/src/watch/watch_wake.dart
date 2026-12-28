@@ -1,4 +1,4 @@
-/// Saat işleri için ekransız çalışma.
+/// Saat ve Siri işleri için ekransız çalışma.
 ///
 /// Uygulama ekran açmadan başlayabilir: saatten istek geldiğinde
 /// (`ios/Runner/WatchInbox.swift`, Android'de `WatchInbox.kt`) ve arka plan
@@ -18,19 +18,26 @@ import '../../main.dart' show buildWiringOverrides;
 import '../climate/climate_entry.dart';
 import '../auth/auth_controller.dart';
 import '../core/api_profile.dart';
+import '../diag/diag_platform.dart';
+import '../siri/siri_actions.dart';
+import '../siri/siri_bridge.dart';
 import '../ui/appearance/appearance_providers.dart';
 import '../ui/watch_sync.dart';
 import 'watch_providers.dart';
 
 /// API dosyası eklenmemişse `null`: sunucu bilinmez, oturum da kullanılamaz.
-Future<ProviderContainer?> _open(List<Override> overrides) async {
+Future<ProviderContainer?> _open(
+  List<Override> overrides, {
+  bool siri = false,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   // Dosya, uygulama ekrandayken değişmiş olabilir; her açılışta yeniden okunur.
   await prefs.reload();
   ApiProfile.active = ApiProfileStore(prefs).load();
-  if (ApiProfile.active == null) return null;
+  // Siri'ye API dosyası yokken de cevap verilir.
+  if (ApiProfile.active == null && !siri) return null;
   final container = ProviderContainer(
     overrides: <Override>[
       ...buildWiringOverrides(),
@@ -39,14 +46,29 @@ Future<ProviderContainer?> _open(List<Override> overrides) async {
       ...overrides,
     ],
   );
+  if (siri) {
+    unawaited(attachSiriBridge(container.read(siriActionsProvider)));
+    if (ApiProfile.active == null) return null;
+  }
   await container.read(authControllerProvider.notifier).restore();
   return container;
 }
 
 /// Saatten gelen istekleri işler. Motoru native taraf kapatır.
+///
+/// Ekransız motor tektir: saat motoru Siri isteğini, Siri motoru da saati
+/// dinler; ikisi aynı anda Bluetooth'u ve oturumu kullanmaz.
 Future<void> runWatchWake({List<Override> overrides = const []}) async {
-  final container = await _open(overrides);
+  final container = await _open(overrides, siri: true);
   await container?.read(watchSyncProvider).start();
+}
+
+/// Siri ya da Kestirmeler isteği için ekransız çalışma.
+Future<void> runSiriWake({List<Override> overrides = const []}) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  await startDiagnostics();
+  await runWatchWake(overrides: overrides);
 }
 
 Future<bool> _watchPaired(List<Override> overrides) async {

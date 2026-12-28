@@ -11,8 +11,9 @@ import os
 /// iki saniye sürdüğü için saatin ilk isteği kayboluyordu. Burada mesaj saklanır
 /// ve Dart "dinliyorum" deyince eklentiye verilir (lib/src/watch/watch_inbox.dart).
 ///
-/// iOS uygulamayı ekransız açtıysa Flutter motoru da yoktur. O zaman yalnızca saat
-/// isteğini işleyen küçük bir motor açılır (`watchWakeMain`); ekran açılınca kapanır.
+/// iOS uygulamayı ekransız açtıysa Flutter motoru da yoktur. O zaman küçük bir
+/// motor açılır (`watchWakeMain`, Siri açtıysa `siriMain`); ekran açılınca
+/// kapanır. Ekransız motor tektir ve saat ile Siri onu paylaşır (SiriBridge).
 ///
 /// Mesaj içeriği loglanmaz. Bütün durum ana iş parçacığında değişir.
 final class WatchInbox: NSObject, WCSessionDelegate {
@@ -38,6 +39,8 @@ final class WatchInbox: NSObject, WCSessionDelegate {
   private var channel: FlutterMethodChannel?
   private var isListening = false
   private var engine: FlutterEngine?
+  /// Uygulamanın ekranlı motoru bağlandı.
+  private var hasApp = false
   private var work = UIBackgroundTaskIdentifier.invalid
 
   /// `didFinishLaunching` içinde çağrılır: iOS uygulamayı saat mesajı için
@@ -59,6 +62,9 @@ final class WatchInbox: NSObject, WCSessionDelegate {
   /// Uygulamanın kendi (ekranlı) motoru hazır.
   func attach(to messenger: FlutterBinaryMessenger) {
     log.info("Uygulamanın motoru hazır.")
+    // Ekransız motor Siri için açık kalsa bile saat artık uygulamayı dinler.
+    if engine != nil { channel?.setMethodCallHandler(nil) }
+    hasApp = true
     closeOwnEngine()
     connect(to: messenger)
   }
@@ -125,25 +131,48 @@ final class WatchInbox: NSObject, WCSessionDelegate {
   private func openOwnEngineIfNeeded() {
     dropExpired()
     guard channel == nil, !waiting.isEmpty else { return }
-    let engine = FlutterEngine(name: "saat", project: nil, allowHeadlessExecution: true)
-    guard engine.run(withEntrypoint: "watchWakeMain") else {
-      log.error("Saat isteği için motor açılamadı.")
-      return
+    _ = openEngine(entrypoint: "watchWakeMain")
+  }
+
+  /// Siri isteği için ekransız motor; saat için açık olan varsa o kullanılır.
+  func openEngineForSiri() -> Bool {
+    if engine != nil { return true }
+    return openEngine(entrypoint: "siriMain")
+  }
+
+  /// Siri isteği bitti: motoru kullanan başka iş kalmadıysa kapatılır.
+  func siriDone() {
+    if hasApp || work == .invalid { closeOwnEngine() }
+  }
+
+  private func openEngine(entrypoint: String) -> Bool {
+    let engine = FlutterEngine(name: "arkaplan", project: nil, allowHeadlessExecution: true)
+    guard engine.run(withEntrypoint: entrypoint) else {
+      log.error("Ekransız motor açılamadı.")
+      return false
     }
-    log.info("Saat isteği için ekransız motor açıldı.")
+    log.info("Ekransız motor açıldı.")
     GeneratedPluginRegistrant.register(with: engine)
     if let registrar = engine.registrar(forPlugin: "SmartAccessKeyPlugin") {
       SmartAccessKeyPlugin.register(with: registrar)
     }
+    if let registrar = engine.registrar(forPlugin: "BluetoothAccessPlugin") {
+      BluetoothAccessPlugin.register(with: registrar)
+    }
     self.engine = engine
     connect(to: engine.binaryMessenger)
+    SiriBridge.shared.attachOwn(to: engine.binaryMessenger)
+    return true
   }
 
   private func closeOwnEngine() {
-    guard let engine = engine else { return }
-    channel = nil
-    isListening = false
+    guard let engine = engine, !SiriBridge.shared.usesOwnEngine else { return }
+    if !hasApp {
+      channel = nil
+      isListening = false
+    }
     self.engine = nil
+    SiriBridge.shared.detachOwn()
     engine.destroyContext()
   }
 
