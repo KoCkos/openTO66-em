@@ -5,6 +5,7 @@
 library;
 
 import '../background/monitor_engine.dart';
+import '../ble/car_status.dart';
 
 /// Android kanalları (spec §5).
 enum NotifyChannel {
@@ -194,7 +195,38 @@ NotificationContent contentFor(VehicleEvent e, {bool silent = false}) {
         alerts,
         NotifyTarget.vehicle,
       );
+    case VehicleEventType.leftOpen:
+      return make(
+        'Açık bırakılan olabilir',
+        'Cam, kapı ve bagajı kontrol edin.',
+        alerts,
+        NotifyTarget.vehicle,
+      );
   }
+}
+
+/// Açık cam/kapı uyarısı. Cam ve kapı eşlemesinin tamamı araçta gözlenmiş
+/// değil (bkz. ble/car_status.dart), bu yüzden metin "olabilir" der.
+NotificationContent openingsContent(CarOpenings o, {bool silent = false}) {
+  final what = o.windows.isNotEmpty
+      ? 'Cam'
+      : o.doors.every((d) => d == 'Bagaj')
+      ? 'Bagaj'
+      : 'Kapı';
+  final h = o.at.hour.toString().padLeft(2, '0');
+  final m = o.at.minute.toString().padLeft(2, '0');
+  final items = [
+    for (final w in o.windows) '${w.label} cam %${w.percent}',
+    ...o.doors,
+  ];
+  return NotificationContent(
+    id: 1000 + VehicleEventType.leftOpen.index,
+    title: '$what açık kalmış olabilir',
+    body: '${items.join(', ')} · son okuma $h:$m',
+    channel: NotifyChannel.alerts,
+    target: NotifyTarget.vehicle,
+    silent: silent,
+  );
 }
 
 /// Canlı şarj bildirimi metni: "Şarj oluyor · %54 · 8,3 kW · ~15:05'te %100".

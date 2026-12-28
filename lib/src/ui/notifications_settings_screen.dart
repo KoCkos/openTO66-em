@@ -21,6 +21,11 @@ import 'ui_utils.dart';
 
 /// Olay satırı metinleri (ekranda gösterilen ad + kısa açıklama).
 const Map<VehicleEventType, (String, String)> kEventLabels = {
+  VehicleEventType.leftOpen: (
+    'Açık bırakılanlar',
+    'Uygulamadan çıkarken cam, kapı veya bagaj açık görünüyorsa. Uygulama '
+        'kapalıyken araç kontrol edilmez.',
+  ),
   VehicleEventType.chargeStarted: ('Şarj başladı', 'Şarj oturumu başlayınca.'),
   VehicleEventType.pluggedNotCharging: (
     'Fiş takılı, şarj başlamadı',
@@ -170,8 +175,8 @@ class _NotificationsSettingsScreenState
             title: 'Bildirimleri açın',
             text:
                 'Şarj başladığında/bittiğinde, hata olduğunda, batarya '
-                'düştüğünde veya güncelleme geldiğinde haber verebiliriz. '
-                'Kontroller cihazınızda, yalnızca okuma amaçlı yapılır; '
+                'düştüğünde, güncelleme geldiğinde veya cam açık kaldığında '
+                'haber verebiliriz. Kontroller cihazınızda, yalnızca okuma amaçlı yapılır; '
                 'bildirimlerde şasi numarası, plaka veya konum yer almaz. '
                 'Sistem izni yalnızca aşağıdaki butonla istenir.',
           ),

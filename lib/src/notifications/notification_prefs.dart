@@ -25,6 +25,9 @@ class NotifyKeys {
 
   /// Ön plan "yaşıyorum" zamanı (ms); arka plan turu uygulama açıkken atlanır.
   static const foregroundAt = 'notify.foregroundAt';
+
+  /// Son açık cam/kapı uyarısı: "ms|açık olanların adları" (tekrarı önler).
+  static const leftOpen = 'notify.leftOpen';
 }
 
 /// Sessiz saatler: yalnızca `alwaysLoud` olaylar sesli, diğerleri sessiz teslim.

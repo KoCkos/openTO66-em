@@ -28,7 +28,9 @@ Görüntülerdeki bütün veriler uydurmadır.
 - **Destek kayıtları:** destek taleplerinin durumu ve geçmişi
 - **Rota:** harita uygulamasındaki **Paylaş** menüsünden hedefi doğrudan araca gönderme (Android), bağlantı yapıştırma
 - **Ana ekran widget'ları:** araç, batarya halkası, şarj, klima, lastikler ve kısayollar
-- **Bildirimler:** şarj, düşük batarya ve güncelleme uyarıları
+- **Açık bırakılanlar:** Bluetooth'tan okunan açık cam, kapı ve bagaj ana ekranın altında görünür; bağlantı kopunca son görülen saatiyle kalır. Yalnızca bir şey açıkken çıkar
+- **Bildirimler:** şarj, düşük batarya, güncelleme ve uygulamadan çıkarken açık kalan cam, kapı veya bagaj uyarıları. Uygulama kapalıyken araç okunmaz
+- **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken gönderilecek dosyayı kaydetme (Android: İndirilenler, iPhone: Dosyalar). Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez. Gerçek cihazda henüz denenmedi
 - Açık ve koyu tema
 
 ## API dosyası
@@ -53,6 +55,7 @@ Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; y
 | API dosyasıyla çalışma | Gerçek hesapla denendi |
 | Sürüş içgörüleri, servis durumu, destek kayıtları | Önceki sürümde gerçek hesapla denendi |
 | Klima, bildirimler, Android widget'ları | Otomatik testlerden geçti |
+| Açık cam, kapı ve bagaj uyarısı; klima komutunun sonucunu okuma | Otomatik testlerden geçti, **araçta doğrulanmadı** |
 | iPhone widget'ları | Önceki sürümde gerçek iPhone'da çalıştı |
 | Apple Watch uygulaması | Gerçek saat ve araçla çalıştı |
 | Saatle telefonun aynı anda bağlı olması | Gerçek araçta çalıştı |

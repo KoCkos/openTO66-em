@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:http2/transport.dart';
 
+import '../diag/diag_log.dart';
 import '../core/app_config.dart';
 import '../core/feature_flags.dart';
 import 'api_client.dart';
@@ -24,7 +25,7 @@ import 'climate_proto.dart';
 import 'models.dart';
 
 /// Hata kodları: CLIMATE_TIMEOUT, CLIMATE_UNAVAILABLE, CLIMATE_INVALID_RESPONSE,
-/// INVALID_TEMPERATURE, INVALID_VIN, `CLIMATE_GRPC_n`.
+/// CLIMATE_REJECTED, INVALID_TEMPERATURE, INVALID_VIN, `CLIMATE_GRPC_n`.
 class ClimateException implements Exception {
   const ClimateException(this.code, this.message);
 
@@ -120,7 +121,14 @@ class ClimateGrpcClient {
         'Sıcaklık 16–30 °C arasında olmalıdır.',
       );
     }
-    await _call(
+    // Komut yanıtı bir AKIŞtır: ilk mesaj "bekliyor", gerçek sonuç
+    // (COMPLETED/FAILED) birkaç saniye sonra gelir. Akışı sonuna kadar okuruz;
+    // erken kesmek komutu araç tarafında iptal edebilir. Bu yüzden durum
+    // okumasından (8 sn) daha uzun bir süre tanınır. Normalde akış sonuç
+    // gelince kapanır ve hemen döner; süre yalnızca üst sınırdır.
+    final label = activate ? 'aç ${temperatureC.round()}°' : 'kapat';
+    DiagLog.instance.add('KLİMA', 'komut gönderiliyor: $label');
+    final messages = await _call(
       path: ApiPaths.grpcSendClimate,
       payload: encodeClimateControlCommandRequest(
         vin: vin,
@@ -129,7 +137,19 @@ class ClimateGrpcClient {
       ),
       firstMessageOnly: false,
       requireMessage: false,
+      deadline: const Duration(seconds: 75),
     );
+    // Yalnızca açıkça FAILED okunursa hata ver; şema doğrulanmadığı için
+    // tanınmayan yanıt başarı sayılır (bkz. climateCommandState).
+    final result = climateCommandState(messages);
+    DiagLog.instance.add('KLİMA', 'komut sonucu: ${result ?? 'bilinmiyor'}');
+    if (result == 'FAILED') {
+      throw const ClimateException(
+        'CLIMATE_REJECTED',
+        'Araç klima komutunu şimdi uygulamadı. Önceki klima komutundan sonra '
+            'birkaç dakika geçmesi gerekebilir; biraz sonra yeniden deneyin.',
+      );
+    }
   }
 
   void _requireVin(String vin) {
@@ -143,6 +163,7 @@ class ClimateGrpcClient {
     required Uint8List payload,
     required bool firstMessageOnly,
     required bool requireMessage,
+    Duration? deadline,
   }) async {
     final token = await _tokenProvider();
     if (token == null || token.isEmpty) {
@@ -157,22 +178,26 @@ class ClimateGrpcClient {
         payload: payload,
         firstMessageOnly: firstMessageOnly,
         requireMessage: requireMessage,
-      ).timeout(timeout);
+      ).timeout(deadline ?? timeout);
     } on TimeoutException {
+      DiagLog.instance.add('KLİMA', 'zaman aşımı');
       throw const ClimateException(
         'CLIMATE_TIMEOUT',
         'İklim servisi zaman aşımına uğradı.',
       );
-    } on ClimateException {
+    } on ClimateException catch (e) {
+      DiagLog.instance.add('KLİMA', 'hata: ${e.code}');
       rethrow;
-    } on ApiException {
+    } on ApiException catch (e) {
+      DiagLog.instance.add('KLİMA', 'hata: HTTP ${e.statusCode ?? '-'}');
       rethrow;
     } on ClimateProtoException {
       throw const ClimateException(
         'CLIMATE_INVALID_RESPONSE',
         'İklim yanıtı çözümlenemedi.',
       );
-    } catch (_) {
+    } catch (e) {
+      DiagLog.instance.add('KLİMA', 'bağlanılamadı (${e.runtimeType})');
       // SocketException / TLS / http2 taşıma hataları; ayrıntı sızdırılmaz.
       throw const ClimateException(
         'CLIMATE_UNAVAILABLE',

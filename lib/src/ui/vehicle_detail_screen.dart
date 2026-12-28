@@ -29,9 +29,11 @@ import 'charging_refresh_host.dart';
 import 'home_controls.dart';
 import 'offline_access.dart';
 import 'offline_note.dart';
+import 'openings_card.dart';
 import 'ui_providers.dart';
 import 'ui_utils.dart';
 import 'vehicle_info.dart';
+import 'vehicle_link.dart';
 
 /// Aracım ekranı. Şarjdayken özet 60 sn'de bir yenilenir ve her özet şarj
 /// örneği olarak kaydedilir ([ChargingRefreshHost]).
@@ -76,6 +78,8 @@ class _VehicleDetailBody extends ConsumerWidget {
     // Faz, süren oturumu (kısa STANDBY/ERROR kesintileri dahil) bilen analizden gelir.
     final phase = ref.watch(chargeSnapshotProvider)?.phase ?? ChargePhase.none;
     final charging = phase == ChargePhase.charging;
+    final openings = ref.watch(lastOpeningsProvider);
+    final linked = ref.watch(vehicleLinkProvider.select((l) => l.connected));
 
     return ScreenScaffold(
       showNav: false,
@@ -215,6 +219,11 @@ class _VehicleDetailBody extends ConsumerWidget {
             subtitle: 'Son şarjdan beri',
             onTap: () => context.go(AppRoutes.driveLog),
           ),
+        ],
+        // Açık cam/kapı: sayfanın en altında, yalnızca bir şey açıksa.
+        if (openings != null && openings.anyOpen) ...[
+          const SizedBox(height: 12),
+          OpeningsCard(openings: openings, live: linked, now: now),
         ],
       ],
     );

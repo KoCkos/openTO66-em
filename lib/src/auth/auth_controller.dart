@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../diag/diag_log.dart';
 import 'auth_lock.dart';
 import 'auth_models.dart';
 import 'oauth_browser.dart';
@@ -284,7 +285,11 @@ class AuthController extends StateNotifier<AuthState> {
   );
 
   void _emit(AuthState next) {
-    if (mounted) state = next;
+    if (!mounted) return;
+    if (next.status != state.status) {
+      DiagLog.instance.add('OTURUM', next.status.name);
+    }
+    state = next;
   }
 }
 

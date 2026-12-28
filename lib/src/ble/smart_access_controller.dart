@@ -62,6 +62,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../diag/diag_log.dart';
 import '../core/app_config.dart';
 import '../core/feature_flags.dart';
 import '../core/mask.dart';
@@ -501,6 +502,25 @@ class SmartAccessController {
     int command, {
     required CommandApproval approval,
   }) async {
+    final code = '0x${command.toRadixString(16)}';
+    DiagLog.instance.add('KOMUT', '$code istendi');
+    try {
+      final result = await _runCommand(command, approval);
+      DiagLog.instance.add('KOMUT', '$code başarılı (ACK)');
+      return result;
+    } on CommandRejectedException catch (e) {
+      DiagLog.instance.add('KOMUT', '$code gönderilmedi: ${e.reason.name}');
+      rethrow;
+    } on BleProtocolException catch (e) {
+      DiagLog.instance.add('KOMUT', '$code FAILED: ${e.message}');
+      rethrow;
+    }
+  }
+
+  Future<CommandResult> _runCommand(
+    int command,
+    CommandApproval approval,
+  ) async {
     // --- 1) Kapılar: bu bloğun içinde HİÇ await yok, hiçbir bayt yazılmaz ---
     _checkGates(command, approval);
 
@@ -1286,10 +1306,12 @@ class SmartAccessController {
   void _setState(SmartAccessState s) {
     if (_state == s) return;
     _state = s;
+    DiagLog.instance.add('BLE', 'durum: ${s.name}');
     if (!_stateCtrl.isClosed) _stateCtrl.add(s);
   }
 
   void _emit(SmartAccessEventType type, String message) {
+    DiagLog.instance.add('BLE', '${type.name}: $message');
     if (_eventCtrl.isClosed) return;
     _eventCtrl.add(SmartAccessEvent(type, message, _clock()));
   }

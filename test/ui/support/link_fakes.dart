@@ -43,6 +43,18 @@ class FakeSmartAccess implements SmartAccessController {
   Object? commandError;
   Completer<void>? commandGate;
 
+  final _statuses = StreamController<VerifiedCarStatus>.broadcast();
+
+  @override
+  VerifiedCarStatus? lastStatus;
+  @override
+  Stream<VerifiedCarStatus> get statusStream => _statuses.stream;
+
+  void emitStatus(VerifiedCarStatus s) {
+    lastStatus = s;
+    _statuses.add(s);
+  }
+
   void emit(SmartAccessState s) {
     current = s;
     _states.add(s);

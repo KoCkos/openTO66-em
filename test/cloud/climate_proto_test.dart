@@ -197,4 +197,41 @@ void main() {
       );
     });
   });
+
+  group('climateCommandState', () {
+    // Komut yanıtı mesajı: alan 2 (wire 2) = ASCII durum dizgesi.
+    Uint8List reply(String state) {
+      final s = state.codeUnits;
+      return Uint8List.fromList([0x12, s.length, ...s]);
+    }
+
+    test('akışın son durumu FAILED okunur', () {
+      expect(
+        climateCommandState([reply('PENDING'), reply('FAILED')]),
+        'FAILED',
+      );
+    });
+
+    test('PENDING sonra COMPLETED → COMPLETED', () {
+      expect(
+        climateCommandState([reply('PENDING'), reply('COMPLETED')]),
+        'COMPLETED',
+      );
+    });
+
+    test('tanınmayan, boş veya mesajsız yanıt null (başarı sayılır)', () {
+      expect(climateCommandState([]), isNull);
+      expect(climateCommandState([reply('WAT')]), isNull);
+      expect(climateCommandState([Uint8List(0)]), isNull);
+    });
+
+    test('çözülemeyen mesaj atlanır, geçerli durum yine okunur', () {
+      final bad = Uint8List.fromList([0xff, 0xff]);
+      expect(climateCommandState([bad, reply('FAILED')]), 'FAILED');
+    });
+
+    test('büyük/küçük harf ve boşluk hoşgörülür', () {
+      expect(climateCommandState([reply(' failed ')]), 'FAILED');
+    });
+  });
 }

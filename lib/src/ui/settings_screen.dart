@@ -168,6 +168,22 @@ class SettingsScreen extends ConsumerWidget {
               'araç üreticisinin resmi uygulaması değildir.',
         ),
 
+        // --- Teşhis ---
+        const SectionLabel('Teşhis'),
+        GroupedList(
+          children: [
+            ListRow(
+              key: const Key('diagnostics_row'),
+              icon: CupertinoIcons.ant_fill,
+              iconColor: RowIconColors.neutral,
+              title: 'Teşhis / Hata günlüğü',
+              subtitle: 'Sorun bildirirken gönderilecek dosya',
+              chevron: true,
+              onTap: () => context.push(AppRoutes.diagnostics),
+            ),
+          ],
+        ),
+
         // --- Widget'lar ---
         const SectionLabel("Widget'lar"),
         NoteCard(

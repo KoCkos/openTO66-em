@@ -8,8 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opento66/src/background/foreground_monitor.dart';
 import 'package:opento66/src/background/live_charge_service.dart';
 import 'package:opento66/src/background/monitor_state_store.dart';
+import 'package:opento66/src/ble/car_status.dart';
 import 'package:opento66/src/charging/charging_providers.dart';
 import 'package:opento66/src/cloud/models.dart';
+import 'package:opento66/src/background/monitor_engine.dart';
+import 'package:opento66/src/notifications/notification_content.dart';
 import 'package:opento66/src/notifications/notification_prefs.dart';
 import 'package:opento66/src/notifications/notification_providers.dart';
 import 'package:opento66/src/ui/appearance/appearance_providers.dart';
@@ -122,6 +125,64 @@ void main() {
     expect((await MonitorStateStore(prefs).load()).initialized, isFalse);
     expect(prefs.getString(NotifyKeys.vehicleKey), isNull);
     expect(live.stopped, 1);
+  });
+
+  group('açık bırakılanlar uyarısı', () {
+    CarOpenings open({List<String> doors = const [], bool window = true}) =>
+        CarOpenings(
+          windows: window ? const [(label: 'Ön sol', percent: 60)] : const [],
+          doors: doors,
+          at: DateTime(2026, 12, 21, 13, 55),
+        );
+
+    test('arka plana inerken bildirir, hemen tekrar etmez', () async {
+      final m = monitor();
+      await m.onAppBackgrounded(openings: open(doors: const ['Bagaj']));
+      await m.onAppBackgrounded(openings: open(doors: const ['Bagaj']));
+      final n = notifier.shown.single;
+      expect(n.title, 'Cam açık kalmış olabilir');
+      expect(n.body, 'Ön sol cam %60, Bagaj · son okuma 13:55');
+      expect(n.target, NotifyTarget.vehicle);
+      now = now.add(const Duration(minutes: 31));
+      await m.onAppBackgrounded(
+        openings: open(doors: const ['Bagaj']),
+        linked: true,
+      );
+      expect(notifier.shown, hasLength(2));
+    });
+
+    test('yalnızca bagajda başlık bagajı söyler', () async {
+      await monitor().onAppBackgrounded(
+        openings: open(doors: const ['Bagaj'], window: false),
+      );
+      expect(notifier.shown.single.title, 'Bagaj açık kalmış olabilir');
+    });
+
+    test('kapalıysa bildirmez; kapandıktan sonra yeniden bildirir', () async {
+      final m = monitor();
+      await m.onAppBackgrounded(openings: open(window: false));
+      expect(notifier.shown, isEmpty);
+      await m.onAppBackgrounded(openings: open());
+      await m.onAppBackgrounded(openings: open(window: false));
+      await m.onAppBackgrounded(openings: open());
+      expect(notifier.shown, hasLength(2));
+    });
+
+    test(
+      'eski okuma, kapalı tercih ya da kapalı ana anahtar: sessiz',
+      () async {
+        final m = monitor();
+        now = DateTime(2026, 12, 21, 15);
+        await m.onAppBackgrounded(openings: open());
+        now = DateTime(2026, 12, 21, 14);
+        await prefs.setBool(NotifyKeys.event(VehicleEventType.leftOpen), false);
+        await m.onAppBackgrounded(openings: open());
+        await prefs.setBool(NotifyKeys.event(VehicleEventType.leftOpen), true);
+        await prefs.setBool(NotifyKeys.enabled, false);
+        await m.onAppBackgrounded(openings: open());
+        expect(notifier.shown, isEmpty);
+      },
+    );
   });
 
   testWidgets('ChargingRefreshHost her özette motoru çalıştırır', (t) async {

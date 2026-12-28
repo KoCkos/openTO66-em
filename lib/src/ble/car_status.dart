@@ -12,8 +12,10 @@
 ///
 /// Bu yüzden telefon tarafı:
 ///  * ham 15 baytı her zaman saklar ([raw]);
-///  * alanları ham bayt (int) olarak döndürür, yorumlamaz;
-///  * hiçbir kararı bu alanlara bağlamaz. Tek istisna: `canStart == 0` ise
+///  * alanları ham bayt (int) olarak döndürür; cam ve kapı özeti
+///    ([CarStatus.openWindows], [CarStatus.openDoors]) yalnızca gösterim ve
+///    uyarı içindir;
+///  * hiçbir komut kararını bu alanlara bağlamaz. Tek istisna: `canStart == 0` ise
 ///    çalıştırma komutu gönderilmez (doğrulanmadı, güvenli tarafta kalınır).
 library;
 
@@ -86,6 +88,31 @@ class CarStatus {
   /// Bayt 14 — araç durumu (enum adları çıkarılmadı).
   int get vehStat => raw[14];
 
+  // --- Cam/kapı özeti (neyin gözlendiği: kütüphane başlığı) ---
+
+  /// Cam baytı 0 kapalı, 200 tam açık; yüzdeye (0–100) çevirir.
+  /// Bu aralık araçta ön sağ camda gözlendi.
+  static int windowPercent(int b) => (b.clamp(0, 200) / 2).round();
+
+  /// Açık camlar: (etiket, yüzde). Yalnızca ön sağ cam gözlendi; diğer
+  /// konumların bayt eşlemesi alan adına göre VARSAYIMDIR.
+  List<({String label, int percent})> get openWindows =>
+      <({String label, int percent})>[
+        (label: 'Ön sol', percent: windowPercent(windowFrontLeft)),
+        (label: 'Ön sağ', percent: windowPercent(windowFrontRight)),
+        (label: 'Arka sol', percent: windowPercent(windowRearLeft)),
+        (label: 'Arka sağ', percent: windowPercent(windowRearRight)),
+      ].where((w) => w.percent > 0).toList(growable: false);
+
+  /// Aralık/açık kapılar ve bagaj (bayt ≠ 0). Kapılar VARSAYIM.
+  List<String> get openDoors => <String>[
+    if (ajarDriver != 0) 'Sürücü kapısı',
+    if (ajarCoDriver != 0) 'Ön yolcu kapısı',
+    if (ajarRearLeft != 0) 'Arka sol kapı',
+    if (ajarRearRight != 0) 'Arka sağ kapı',
+    if (ajarTrunkLid != 0) 'Bagaj',
+  ];
+
   /// Alan adı → ham bayt (tanılama için; anlamları kütüphane başlığında).
   Map<String, int> get fields => <String, int>{
     'canStart': canStart,
@@ -120,4 +147,26 @@ class CarStatus {
   /// Ham baytları AÇMAZ.
   @override
   String toString() => 'CarStatus(len=$length)';
+}
+
+/// Araçtan okunan açık cam/kapı özeti; "son görülen" için zaman damgasıyla.
+///
+/// Değerler [CarStatus]'un yorumlanmış alanlarından gelir; hepsi araçta
+/// gözlenmiş değildir (bkz. kütüphane başlığı).
+class CarOpenings {
+  const CarOpenings({
+    required this.windows,
+    required this.doors,
+    required this.at,
+  });
+
+  /// Doğrulanmış bir [CarStatus]'tan [at] anındaki özeti üretir.
+  factory CarOpenings.fromStatus(CarStatus status, DateTime at) =>
+      CarOpenings(windows: status.openWindows, doors: status.openDoors, at: at);
+
+  final List<({String label, int percent})> windows;
+  final List<String> doors;
+  final DateTime at;
+
+  bool get anyOpen => windows.isNotEmpty || doors.isNotEmpty;
 }

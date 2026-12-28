@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
+import '../ui/diagnostics_screen.dart';
 import '../ui/api_screen.dart';
 import '../ui/app_shell.dart';
 import '../ui/charging_screen.dart';
@@ -63,6 +64,7 @@ class AppRoutes {
   static const supportTickets = '/support';
   static const settings = '/settings';
   static const notifications = '/settings/notifications';
+  static const diagnostics = '/settings/diagnostics';
 
   /// API dosyası; giriş yapmadan da açılır (giriş için gereklidir).
   static const api = '/api';
@@ -143,6 +145,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.api,
         pageBuilder: (_, s) => push(s, const ApiScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.diagnostics,
+        pageBuilder: (_, s) => push(s, const DiagnosticsScreen()),
       ),
       GoRoute(
         path: AppRoutes.supportTickets,

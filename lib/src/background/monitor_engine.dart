@@ -41,7 +41,11 @@ enum VehicleEventType {
     alwaysLoud: true,
     highPriority: true,
     canDisable: false,
-  );
+  ),
+
+  /// Motor üretmez: uygulamadan çıkarken Bluetooth'tan okunan açık cam/kapı
+  /// (bkz. ForegroundMonitor.onAppBackgrounded). Kimlikler kaymasın diye sonda.
+  leftOpen(defaultEnabled: true, highPriority: true);
 
   const VehicleEventType({
     required this.defaultEnabled,

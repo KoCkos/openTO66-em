@@ -87,6 +87,7 @@ message Temperature { float value = 1; }
 - Durum çağrısı akış döndürür; ilk mesaj yeterlidir.
 - Uygulama 16–30 °C dışında bir sıcaklık göndermez.
 - Belirteç `authorization` başlığında gider. gRPC 16 oturum, 7 izin hatasıdır.
+- Komut yanıtı da akıştır. Uygulama akışı sonuna kadar (en çok 75 sn) okur; her mesajın 2. alanını durum dizgesi (`PENDING`, `COMPLETED`, `FAILED` …) sayar ve yalnızca `FAILED` görürse hata gösterir. Bu şema **doğrulanmadı**; tanınmayan yanıt başarı sayılır.
 - Komutun kabul edilmesi klimanın çalıştığını göstermez; sonucu durum çağrısıyla doğrulayın.
 - Akıllı saat bu servise bağlanmaz. Saatten gelen klima isteğini telefon bir kez gönderir ve sonucu saate bildirir: [SAAT.md](SAAT.md#mesajlar).
 

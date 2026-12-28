@@ -151,6 +151,8 @@ Komut ve zaman alanı: komut (1) ‖ yıl (2, **büyük-endian**) ‖ ay ‖ gü
 | Cam | 0 kapalı, 200 tam açık | Ön sağ camda gözlendi |
 | Kapılar | 0 kapalı | **Varsayım** |
 
+Uygulama açık cam, kapı ve bagajı bu baytlardan gösterir ve bildirir. Cam yüzdesi değerin yarısıdır; ön sağ dışındaki camların ve kapıların eşlemesi araçta gözlenmedi.
+
 Diğer değerlerin anlamı bilinmiyor; önemli bir kararı bunlara bağlamayın. Komuttan sonra kilit yaklaşık 1,5 saniyede, bagajın kapanması 6 saniyede bu mesajda görünür.
 
 ## Örnek baytlar

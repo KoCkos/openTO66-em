@@ -41,6 +41,7 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart' show hex;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../diag/diag_log.dart';
 import '../cloud/api_client.dart' show ApiException, ApiNetworkException;
 import '../core/app_config.dart';
 import '../core/mask.dart';
@@ -136,6 +137,18 @@ class ProvisioningConsent {
 }
 
 class ProvisioningController extends StateNotifier<ProvisioningState> {
+  /// Anahtar akışının adımları teşhis günlüğüne yazılır (metinler yazılmaz).
+  @override
+  set state(ProvisioningState value) {
+    if (value.step != super.state.step) {
+      final status = value.step == ProvisioningStep.error
+          ? ' HTTP ${value.lastHttpStatus ?? '-'}'
+          : '';
+      DiagLog.instance.add('ANAHTAR', 'adım: ${value.step.name}$status');
+    }
+    super.state = value;
+  }
+
   ProvisioningController({
     required this._isEnabled,
     required this._accountId,

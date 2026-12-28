@@ -1,10 +1,15 @@
 package dev.opento66.app
 
+import android.content.ContentValues
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.IOException
 
 class MainActivity : FlutterActivity() {
     // Ana ekran widget'ına dokunulduğunda açılacak ekran (OpenTo66WidgetRenderer.TARGETS).
@@ -68,6 +73,28 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler(finder)
         placeFinder = finder
 
+        // Teşhis günlüğü: cihaz modeli ve dosyayı İndirilenler'e kaydetme.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.opento66/diag")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "model" -> result.success("${Build.MANUFACTURER} ${Build.MODEL}")
+                    "save" -> {
+                        val name = call.argument<String>("name")
+                        val content = call.argument<String>("content")
+                        if (name == null || content == null) {
+                            result.error("args", null, null)
+                        } else {
+                            try {
+                                result.success(saveTextFile(name, content))
+                            } catch (e: Exception) {
+                                result.error("save", e.javaClass.simpleName, null)
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         // Saat gelen kutusu: ekransız açılmış motor varsa kapanır, teslim buraya geçer.
         WatchInbox.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
@@ -77,6 +104,27 @@ class MainActivity : FlutterActivity() {
         placeFinder = null
         WatchInbox.detach(flutterEngine.dartExecutor.binaryMessenger)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /**
+     * Android 10+ herkese açık İndirilenler klasörüne izinsiz yazar; daha eskisinde
+     * uygulamanın harici klasörünü kullanır. Kullanıcıya gösterilecek konumu döndürür.
+     */
+    private fun saveTextFile(name: String, content: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("insert")
+            contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+                ?: throw IOException("open")
+            return "İndirilenler/$name"
+        }
+        val file = File(getExternalFilesDir(null) ?: filesDir, name)
+        file.writeText(content)
+        return file.absolutePath
     }
 
     /** Paylaşılan metni bir kez alır; geçmişten dönüş yeni paylaşım sayılmaz. */

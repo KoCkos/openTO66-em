@@ -212,6 +212,39 @@ Uint8List? _messageField(Map<int, List<ProtoField>> f, int n) {
   return null;
 }
 
+/// Komut yanıtı akışındaki son durum dizgesini döndürür (örn. COMPLETED/FAILED).
+///
+/// ŞEMA DOĞRULANMADI: varsayım, yanıt akışındaki her mesajın 2. alanının bir
+/// ASCII durum dizgesi olmasıdır (ilk mesaj PENDING/IN-PROGRESS, sonraki
+/// COMPLETED/FAILED). Yalnızca TANINAN bir durum döndürülür; aksi hâlde `null`
+/// (yani çağıran başarı sayar). Böylece şema farklıysa yanlışlıkla
+/// "başarısız" demeyiz.
+String? climateCommandState(List<Uint8List> messages) {
+  const known = <String>{
+    'PENDING',
+    'IN-PROGRESS',
+    'INPROGRESS',
+    'COMPLETED',
+    'FAILED',
+    'CANCELLED',
+    'TIMEOUT',
+  };
+  String? last;
+  for (final m in messages) {
+    Map<int, List<ProtoField>> fields;
+    try {
+      fields = decodeProtoFields(m);
+    } on ClimateProtoException {
+      continue;
+    }
+    final bytes = _messageField(fields, 2);
+    if (bytes == null) continue;
+    final state = ascii.decode(bytes, allowInvalid: true).trim().toUpperCase();
+    if (known.contains(state)) last = state;
+  }
+  return last;
+}
+
 /// `ClimateControlStatusResponse` çözer.
 ///
 /// HvacInfo yoksa `available=false`. `activate` yoksa false (proto3 varsayılanı).

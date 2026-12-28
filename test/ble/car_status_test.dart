@@ -102,4 +102,52 @@ void main() {
       expect(s.toString().toLowerCase(), isNot(contains('a0')));
     });
   });
+
+  group('cam/kapı özeti', () {
+    CarStatus withBytes(void Function(Uint8List) set) {
+      final b = Uint8List(15);
+      set(b);
+      return CarStatus.fromBytes(b);
+    }
+
+    test('windowPercent: 0→0, 200→100, 100→50, aşırı değer kırpılır', () {
+      expect(CarStatus.windowPercent(0), 0);
+      expect(CarStatus.windowPercent(200), 100);
+      expect(CarStatus.windowPercent(100), 50);
+      expect(CarStatus.windowPercent(255), 100);
+    });
+
+    test('openWindows yalnızca açık camları yüzdesiyle verir', () {
+      final s = withBytes((b) {
+        b[8] = 200; // ön sol tam açık
+        b[11] = 50; // arka sağ %25
+      });
+      expect(s.openWindows, const [
+        (label: 'Ön sol', percent: 100),
+        (label: 'Arka sağ', percent: 25),
+      ]);
+    });
+
+    test('bütün camlar kapalıysa openWindows boş', () {
+      expect(withBytes((_) {}).openWindows, isEmpty);
+    });
+
+    test('openDoors aralık kapı ve bagajı listeler', () {
+      final s = withBytes((b) {
+        b[3] = 1; // sürücü kapısı
+        b[7] = 1; // bagaj
+      });
+      expect(s.openDoors, const ['Sürücü kapısı', 'Bagaj']);
+    });
+
+    test('CarOpenings.fromStatus zaman damgası, yüzde ve anyOpen', () {
+      final at = DateTime(2026, 12, 1, 14, 20);
+      final open = CarOpenings.fromStatus(withBytes((b) => b[9] = 120), at);
+      expect(open.at, at);
+      expect(open.anyOpen, isTrue);
+      expect(open.windows.single, const (label: 'Ön sağ', percent: 60));
+      final closed = CarOpenings.fromStatus(withBytes((_) {}), at);
+      expect(closed.anyOpen, isFalse);
+    });
+  });
 }

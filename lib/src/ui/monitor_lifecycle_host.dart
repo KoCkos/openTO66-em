@@ -15,8 +15,10 @@ import '../home_widget/widget_providers.dart';
 import '../notifications/notification_prefs.dart';
 import '../notifications/notification_providers.dart';
 import 'appearance/appearance_providers.dart';
+import 'openings_card.dart';
 import 'ui_providers.dart';
 import 'route_send.dart';
+import 'vehicle_link.dart';
 
 class MonitorLifecycleHost extends ConsumerStatefulWidget {
   const MonitorLifecycleHost({super.key, required this.child});
@@ -147,11 +149,26 @@ class _MonitorLifecycleHostState extends ConsumerState<MonitorLifecycleHost> {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         _stopBeat();
-        unawaited(ref.read(foregroundMonitorProvider)?.onAppBackgrounded());
+        _onBackgrounded();
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
         break;
     }
+  }
+
+  void _onBackgrounded() {
+    // Ana ekran hiç açılmadıysa araçtan okunmuş bir şey de yoktur.
+    final openings = ref.exists(lastOpeningsProvider)
+        ? ref.read(lastOpeningsProvider)
+        : null;
+    final linked =
+        ref.exists(vehicleLinkProvider) &&
+        ref.read(vehicleLinkProvider).connected;
+    unawaited(
+      ref
+          .read(foregroundMonitorProvider)
+          ?.onAppBackgrounded(openings: openings, linked: linked),
+    );
   }
 
   @override

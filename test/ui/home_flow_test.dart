@@ -2,6 +2,7 @@
 // servisler; ağ/BLE/native YOK, bütün değerler sentetiktir.
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,7 @@ import 'package:opento66/src/ui/auto_connect_host.dart';
 import 'package:opento66/src/ui/car_finder.dart';
 import 'package:opento66/src/ui/car_pose.dart';
 import 'package:opento66/src/ui/climate_control.dart';
+import 'package:opento66/src/ui/openings_card.dart';
 import 'package:opento66/src/ui/smart_access_screen.dart';
 import 'package:opento66/src/ui/ui_providers.dart';
 import 'package:opento66/src/ui/vehicle_link.dart';
@@ -178,6 +180,17 @@ Future<void> _run(WidgetTester t, [int ms = 1400]) async {
 }
 
 Finder _k(String k) => find.byKey(Key(k));
+
+/// Sentetik araç durumu: verilen baytlar dışında her şey sıfır (kapalı).
+VerifiedCarStatus _carStatus(DateTime at, [Map<int, int> bytes = const {}]) {
+  final raw = Uint8List(CarStatus.length);
+  bytes.forEach((i, v) => raw[i] = v);
+  return VerifiedCarStatus(
+    status: CarStatus.fromBytes(raw),
+    counter: 1,
+    receivedAt: at,
+  );
+}
 
 void main() {
   group('açılış', () {
@@ -564,6 +577,76 @@ void main() {
       await _run(t);
       expect(_k('setup_primary'), findsOneWidget);
       expect(h.commands, isEmpty);
+    });
+  });
+
+  group('açık bırakılanlar', () {
+    // Eşleşmiş telefon: ana ekran araca kendiliğinden bağlanır.
+    Future<_Home> connectedHome(WidgetTester t) async {
+      final h = _Home()..link.bonded = null;
+      await h.link.vault.savePairedCar(
+        kLinkAccountId,
+        _a.vin,
+        const PairedCar(deviceId: 'fake-device', name: 'Example Car TEST'),
+      );
+      await h.start(t);
+      await _run(t);
+      expect(h.container.read(vehicleLinkProvider).connected, isTrue);
+      return h;
+    }
+
+    testWidgets('yalnızca açık bir şey varken görünür', (t) async {
+      final h = await connectedHome(t);
+      expect(_k('openings_card'), findsNothing);
+
+      h.link.controller.emitStatus(_carStatus(h.now));
+      await _run(t, 300);
+      expect(_k('openings_card'), findsNothing);
+
+      // Ön sol cam 120/200, bagaj açık.
+      h.link.controller.emitStatus(_carStatus(h.now, {8: 120, 7: 1}));
+      await _run(t, 300);
+      expect(_k('openings_card'), findsOneWidget);
+      expect(find.text('Ön sol cam'), findsOneWidget);
+      expect(find.text('%60 açık'), findsOneWidget);
+      expect(find.text('Bagaj'), findsWidgets);
+      expect(find.text('Canlı'), findsOneWidget);
+      expect(h.commands, isEmpty);
+
+      h.link.controller.emitStatus(_carStatus(h.now));
+      await _run(t, 300);
+      expect(_k('openings_card'), findsNothing);
+    });
+
+    testWidgets('bağlantı kopunca son görülen saatiyle kalır', (t) async {
+      final h = await connectedHome(t);
+      h.link.controller.emitStatus(
+        _carStatus(DateTime(2026, 12, 22, 9, 40), {9: 200}),
+      );
+      await _run(t, 300);
+      expect(find.text('Canlı'), findsOneWidget);
+      await h.container.read(vehicleLinkProvider.notifier).disconnect();
+      await _run(t, 300);
+      expect(find.text('Son görülen 09:40'), findsOneWidget);
+
+      // Ertesi gün saat tek başına yanıltmasın: gün de yazılır.
+      h.now = DateTime(2026, 12, 23, 8);
+      h.container.invalidate(clockProvider);
+      h.container.invalidate(vehicleSummaryProvider);
+      await _run(t, 600);
+      expect(find.text('Son görülen dün 09:40'), findsOneWidget);
+    });
+
+    testWidgets('araç değişince eski aracın bilgisi gider', (t) async {
+      final h = _Home();
+      await h.start(t);
+      h.link.controller.emitStatus(_carStatus(h.now, {9: 200}));
+      await _run(t, 300);
+      expect(_k('openings_card'), findsOneWidget);
+      h.container.read(selectedVehicleProvider.notifier).state = _b;
+      await _run(t);
+      expect(h.container.read(lastOpeningsProvider), isNull);
+      expect(_k('openings_card'), findsNothing);
     });
   });
 

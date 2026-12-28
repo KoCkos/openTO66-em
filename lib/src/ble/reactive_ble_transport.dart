@@ -21,6 +21,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
+import '../diag/diag_log.dart';
 import '../core/app_config.dart';
 import 'ble_errors.dart';
 import 'ble_transport.dart';
@@ -90,6 +91,10 @@ class ReactiveBleTransport implements BleTransport {
         )
         .listen(
           (update) {
+            final failure = update.failure;
+            if (failure != null) {
+              _logGatt('bağlantı ${failure.code.name}', failure.message);
+            }
             switch (update.connectionState) {
               case DeviceConnectionState.connecting:
                 _link.add(BleLinkState.connecting);
@@ -113,7 +118,8 @@ class ReactiveBleTransport implements BleTransport {
                 }
             }
           },
-          onError: (Object _) {
+          onError: (Object e) {
+            _logGatt('bağlantı akışı', e);
             _link.add(BleLinkState.disconnected);
             if (!connected.isCompleted) {
               connected.completeError(
@@ -170,7 +176,8 @@ class ReactiveBleTransport implements BleTransport {
       }
     } on BleTransportException {
       rethrow;
-    } catch (_) {
+    } catch (e) {
+      _logGatt('servis keşfi', e);
       throw const BleTransportException('Servis keşfi başarısız.');
     }
   }
@@ -180,7 +187,8 @@ class ReactiveBleTransport implements BleTransport {
     final id = _requireDevice();
     try {
       return await _ble.requestMtu(deviceId: id, mtu: mtu);
-    } catch (_) {
+    } catch (e) {
+      _logGatt('MTU', e);
       throw const BleTransportException('MTU negotiation failed');
     }
   }
@@ -204,7 +212,8 @@ class ReactiveBleTransport implements BleTransport {
         _qualified(id, characteristic),
         value: bytes,
       );
-    } catch (_) {
+    } catch (e) {
+      _logGatt('yazma', e);
       // Hata ayrıntısı payload içerebileceğinden açılmaz. Yeniden deneme YOK.
       throw const BleTransportException('Failed to send packet');
     }
@@ -214,6 +223,21 @@ class ReactiveBleTransport implements BleTransport {
   Future<void> disconnect() => _closeConnection();
 
   // -- yardımcılar -----------------------------------------------------------
+
+  /// Teşhis günlüğüne yalnız aşama, hata türü ve GATT durum numarası yazılır;
+  /// eklentinin hata metni cihaz adresi taşıyabileceği için yazılmaz.
+  void _logGatt(String stage, Object? error) {
+    final status = RegExp(
+      r'status[ =:]*(\d{1,3})',
+      caseSensitive: false,
+    ).firstMatch('$error')?[1];
+    DiagLog.instance.add(
+      'GATT',
+      '$stage hatası'
+          '${error is String ? '' : ' (${error.runtimeType})'}'
+          '${status == null ? '' : ' durum $status'}',
+    );
+  }
 
   QualifiedCharacteristic _qualified(String id, SmartAccessChar c) =>
       QualifiedCharacteristic(

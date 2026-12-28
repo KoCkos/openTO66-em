@@ -17,6 +17,7 @@ import 'src/ble/smart_access_providers.dart';
 import 'src/cloud/api_client.dart';
 import 'src/cloud/cloud_providers.dart';
 import 'src/core/api_profile.dart';
+import 'src/diag/diag_platform.dart';
 import 'src/router/app_router.dart';
 import 'src/secure_key/secure_key_channel.dart';
 import 'src/theme/app_theme.dart';
@@ -98,6 +99,7 @@ Future<void> main() => runOpenTo66();
 /// (`test_driver/saat_uyandirma.dart`).
 Future<void> runOpenTo66({List<Override> overrides = const []}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await startDiagnostics();
   // UI tercihleri (tema modu, araç modeli/rengi) — hassas veri DEĞİL.
   final prefs = await SharedPreferences.getInstance();
   // Sunucu bilgileri kodda yoktur; kullanıcının eklediği API dosyasından gelir.

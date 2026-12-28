@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../diag/diag_log.dart';
 import '../core/api_profile.dart';
 import '../core/mask.dart';
 
@@ -134,15 +135,20 @@ class ApiClient {
           : _http.get(uri, headers: headers);
       response = await future.timeout(timeout);
     } on TimeoutException {
+      DiagLog.instance.add('API', '$method zaman aşımı');
       throw const ApiNetworkException('Servis zaman aşımına uğradı.');
     } on http.ClientException {
+      DiagLog.instance.add('API', '$method ulaşılamadı');
       throw const ApiNetworkException('Servise ulaşılamadı.');
-    } on Exception {
+    } on Exception catch (e) {
+      DiagLog.instance.add('API', '$method ulaşılamadı (${e.runtimeType})');
       // SocketException / TLS vb.; ayrıntı (URL/VIN içerebilir) taşınmaz.
       throw const ApiNetworkException('Servise ulaşılamadı.');
     }
 
     final status = response.statusCode;
+    // Yol ve adres yazılmaz; yalnız yöntem ve durum kodu.
+    DiagLog.instance.add('API', '$method → HTTP $status');
     if (status == 401 || status == 403) {
       throw ApiAuthException(
         'Araç servisi bu oturumu reddetti. Yeniden giriş yapın.',
