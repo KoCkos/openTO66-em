@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../main.dart' show buildWiringOverrides;
+import '../climate/climate_entry.dart';
 import '../auth/auth_controller.dart';
 import '../core/api_profile.dart';
 import '../ui/appearance/appearance_providers.dart';
@@ -34,6 +35,7 @@ Future<ProviderContainer?> _open(List<Override> overrides) async {
     overrides: <Override>[
       ...buildWiringOverrides(),
       sharedPreferencesProvider.overrideWithValue(prefs),
+      ...buildClimateOverrides(prefs),
       ...overrides,
     ],
   );

@@ -15,6 +15,7 @@ import 'package:workmanager/workmanager.dart';
 import '../auth/auth_lock.dart';
 import '../auth/token_endpoint.dart';
 import '../auth/token_store.dart';
+import '../climate/climate_entry.dart';
 import '../core/api_profile.dart';
 import '../home_widget/widget_bridge.dart';
 import '../notifications/notification_prefs.dart';
@@ -99,6 +100,11 @@ Future<RunOutcome> runBackgroundOnce(RunSource source) async {
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    // Klima alarmının sürdürdüğü iş: izleme turu değildir.
+    if (task == kClimateTaskName) {
+      await runClimateHeadless(wait: const Duration(minutes: 8));
+      return true;
+    }
     await runBackgroundOnce(RunSource.periodic);
     await refreshWatchInBackground();
     // Her zaman başarılı: yeniden deneme/backoff istenmez (15 dk döngü yeterli).

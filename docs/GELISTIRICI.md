@@ -108,7 +108,9 @@ Testler gerçek araca, sunucuya veya telefona ihtiyaç duymaz.
 
 Bunlar kodda zorunlu tutulur veya testlerle denetlenir. Kendi uygulamanızda da öneririz.
 
-1. **Araç komutu yalnızca kullanıcının dokunuşuyla gider.** Zamanlayıcı, arka plan işi veya otomatik yineleme araç komutu göndermez. Saatten gelen klima isteği kapalı telefonu uyandırabilir; o da saatteki tek bir dokunuşun sonucudur. Tek dar istisna klimadır: araç yanıt vermezse aynı dokunuşta, aynı mutlak hedefle, 4 dakika içinde en çok 3 kez gönderilir ve kullanıcı durdurabilir ([BULUT.md](BULUT.md#uykudaki-araçta-klima-komutu)).
+1. **Araç komutu yalnızca kullanıcının isteğiyle gider.** Kilit, bagaj ve çalıştırma yalnızca dokunuşla gönderilir; zamanlayıcı, arka plan işi veya otomatik yineleme bunları **asla** göndermez. Saatten gelen klima isteği kapalı telefonu uyandırabilir; o da saatteki tek bir dokunuşun sonucudur. İstisna yalnızca klimadır:
+   - Araç yanıt vermezse aynı dokunuşta, aynı mutlak hedefle, 4 dakika içinde en çok 3 kez gönderilir ve kullanıcı durdurabilir ([BULUT.md](BULUT.md#uykudaki-araçta-klima-komutu)).
+   - Zamanlayıcı yalnızca kullanıcının kendisinin kurduğu **klima süresi oturumu** ya da **klima planı** için komut gönderir. Kararlar `lib/src/climate/climate_engine.dart`, gönderim `climate_runner.dart` içindedir; sınırlar [BULUT.md](BULUT.md#klima-süresi-ve-zamanlama) bölümünde yazılıdır. `lib/src/background` ve `lib/src/notifications` komut gönderemez (test denetler); WorkManager işi yalnızca klima turunu çağırır.
 2. **Sonucu belirsiz komut yinelenmez.** Yanıt gelmeyen "bagajı aç" komutu uygulanmış olabilir. Bagaj ve kilit komutları hiçbir zaman yinelenmez; yalnızca klima, 1. kuraldaki sınırlarla yinelenir, çünkü aynı komutu iki kez uygulamak sonucu değiştirmez.
 3. **İmzası doğrulanmayan araç verisi kullanılmaz.**
 4. **Özel anahtar güvenli depodan çıkmaz.** Yazılımda tutulan yedek anahtar yoktur.

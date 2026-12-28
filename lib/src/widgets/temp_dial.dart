@@ -77,23 +77,30 @@ class TempDial extends StatelessWidget {
             ),
           ),
           Positioned.fill(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
+            // Büyük yazıda kadranın içine sığacak kadar küçülür.
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(value.round().toString(), style: t.dialNumber),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2, top: 6),
-                      child: Text('°', style: t.dialDegree),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(value.round().toString(), style: t.dialNumber),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 2, top: 6),
+                          child: Text('°', style: t.dialDegree),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 4),
+                    Text(label, style: t.bodySecondary.copyWith(fontSize: 13)),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(label, style: t.bodySecondary.copyWith(fontSize: 13)),
-              ],
+              ),
             ),
           ),
         ],

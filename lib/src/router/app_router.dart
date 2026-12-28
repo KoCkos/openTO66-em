@@ -19,6 +19,7 @@ import '../ui/diagnostics_screen.dart';
 import '../ui/api_screen.dart';
 import '../ui/app_shell.dart';
 import '../ui/charging_screen.dart';
+import '../ui/climate_plans_screen.dart';
 import '../ui/climate_screen.dart';
 import '../ui/digital_key_screen.dart';
 import '../ui/driving_insights_screen.dart';
@@ -52,6 +53,7 @@ class AppRoutes {
   static const vehicle = '/vehicle';
   static const ota = '/vehicle/ota';
   static const climate = '/vehicle/climate';
+  static const climatePlans = '/vehicle/climate/plans';
   static const charging = '/vehicle/charging';
   static const route = '/vehicle/route';
   static const smartAccess = '/vehicle/smart-access';
@@ -182,6 +184,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'climate',
                     parentNavigatorKey: root,
                     pageBuilder: (_, s) => push(s, const ClimateScreen()),
+                    routes: [
+                      GoRoute(
+                        path: 'plans',
+                        parentNavigatorKey: root,
+                        pageBuilder: (_, s) =>
+                            push(s, const ClimatePlansScreen()),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'smart-access',

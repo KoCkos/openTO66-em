@@ -106,10 +106,34 @@ Gözlem (**tek bir araçta, Android'de, bir kez**): araç derin uykudayken sunuc
 Uygulama bunun için tek dokunuşta şöyle davranır. **Bu yineleme akışı henüz araçta denenmedi**, yalnızca sahte servisle test edildi.
 
 1. Komut gider. Sonuç 8 saniyede gelmezse ya da araç verisi derin uykuyu veya 10 dakikadan eski bir zamanı gösteriyorsa "Araç uyandırılıyor…" yazılır. Bu tahmin yalnızca yazıyı etkiler.
-2. Yanıt gelmezse klima durumu bir kez okunur. İstenen durum görünmüyorsa 5 saniye sonra aynı komut yeni bağlantıyla gönderilir.
+2. Yanıt beklenirken klima durumu 15 saniyede bir okunur; klima açılmışsa yeni komut gitmez. Yanıt gelmez ve istenen durum görünmezse 5 saniye sonra aynı komut yeni bağlantıyla gönderilir. Denemeler sonuçsuz biterse ya da durdurulursa durum 5 dakika daha okunur.
 3. Bir dokunuşta en çok 3 gönderim yapılır; dokunuştan 4 dakika sonra yenisi başlatılmaz. Kullanıcı düğmeye basıp denemeyi durdurabilir; gönderilmiş komut yine de uygulanabilir. İki komut aynı anda gitmez.
 4. `FAILED`: son 10 dakikada yanıt alınmış başka bir klima komutu varsa yinelenmez. Yoksa ve uyandırma sürüyorsa yalnızca bir kez yinelenir.
 5. İnternet, oturum ve izin hataları yinelenmez. Tek istisna: daha önce bir komut gitmişken sonraki denemede bağlantı kurulamaması.
+
+### Klima süresi ve zamanlama
+
+Uzaktan açılan klima **15 dakika sonra kendiliğinden kapanır.** Komutta süre alanı yoktur (yalnızca araç, aç/kapat, sıcaklık) ve "kapat" hiç göndermeyen bağımsız bir projede de aynı 15 dakika görülüyor. Sayacı sunucu mu araç mı tutuyor, **bilinmiyor**. Açıkken yeniden "aç" göndermenin süreyi uzatıp uzatmadığı da **bilinmiyor**; uygulama buna güvenmez.
+
+15 dakikadan uzun süre seçilirse uygulama klimanın kapandığını görünce yeniden açar. **Bu özellik araçta denenmedi**, yalnızca sahte araçla test edildi.
+
+| Konu | Kural |
+|---|---|
+| Bakışlar | Kabul edilen komuttan 5, yaklaşık 14 ve 15,5 dakika sonra; hâlâ açık ya da okunamıyorsa 10 dakika boyunca 2, sonra 5 dakikada bir |
+| Süre değişikliği | Klima açıkken seçilen süre o andan başlar; 15 dakika seçilirse sürdürme biter |
+| Yeniden açma | Durum "kapalı" ve son komuttan en az 15,5 dakika geçmişse; süre dolmasına 2 dakikadan az kaldıysa açılmaz |
+| Elle kapatma | Klima açık görüldükten sonra 15 dakikası dolmadan kapalı okunursa oturum biter, geri açılmaz |
+| Süre sonu | Klima açıksa "kapat" gönderilir; "Ben kapatana kadar" en çok 6 saat sürer |
+| Sonuçsuz komut | Bir turda en çok 3 gönderim (4 dakika); en çok 3 tur, 3 dakika arayla |
+| Durdurma | Batarya %20 altında ve şarj olmuyorsa; taze veride araç sürüşteyse (planın ilk açılışında "açık" ya da "hazır" da durdurur; sonrasında bunun nedeni klimanın kendisi olabilir). Özet okunamazsa engellenmez |
+| Gecikme | Saati 10 dakikadan fazla geçen plan çalışmaz; bakışı 20 dakikadan fazla geciken oturum bırakılır |
+| Kullanıcı | Klimayı kapatmak, çıkış, araç değişimi ya da API dosyasını kaldırmak oturumu komuttan önce bitirir |
+
+Sınırlar: kapanma ile yeniden açma arasında klima 1-3 dakika (araç durumu geç bildirirse daha uzun) kapalı kalabilir. Süre içinde klima araçtan ya da başka bir uygulamadan, 15 dakikalık kapanmadan hemen önce (son bir buçuk dakikada) ya da daha açık olduğu hiç görülmeden kapatılırsa bu, aracın kendi kapatmasından **ayırt edilemez** ve yeniden açılır; kalıcı olarak durdurmak için bu uygulamadan "Sürdürmeyi bırak" ya da "Klimayı kapat" kullanılır.
+
+Android'de her iş için kesin alarm kurulur (`android_alarm_manager_plus`); alarm uygulama kapalıyken de çalışır, aynı tur WorkManager işi olarak da sıraya konur. iOS arka planda zamanla komut göndermeye izin vermez: yalnızca hatırlatma gelir, oturum ve planlar uygulama açıkken yürür.
+
+Aracın kendi ekranındaki klima zamanlaması telefon olmadan çalışır.
 
 ### Aracı uyandırma
 

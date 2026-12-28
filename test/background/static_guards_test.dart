@@ -57,7 +57,45 @@ void main() {
     }
   });
 
-  test('Android manifest: izinler, servis, ikon; exact alarm YOK', () {
+  test('klima komutu yalnızca klima oturumu, düğme ve bulut katmanından', () {
+    final all = dartFiles('lib');
+    String at(File f) => f.path.replaceAll('\\', '/');
+    for (final f in all) {
+      final path = at(f);
+      final src = f.readAsStringSync();
+      // Bluetooth (kilit, bagaj, motor) komutları kendi katmanında kalır.
+      final ble =
+          path.startsWith('lib/src/ble/') ||
+          path == 'lib/src/ui/quick_command.dart';
+      final climate =
+          path.startsWith('lib/src/climate/') ||
+          path.startsWith('lib/src/cloud/') ||
+          path == 'lib/src/ui/climate_control.dart';
+      if (src.contains('.sendCommand(')) {
+        expect(ble || climate, isTrue, reason: path);
+      }
+      if (ble) {
+        expect(src.contains('ClimateService'), isFalse, reason: path);
+        expect(src.contains('climateServiceProvider'), isFalse, reason: path);
+      }
+      if (path.startsWith('lib/src/climate/')) {
+        for (final b in [
+          '/ble/',
+          'SmartAccess',
+          'BleCommand',
+          'vehicleLink',
+          'quickCommand',
+          'RouteService',
+          'postJson',
+          '.post(',
+        ]) {
+          expect(src.contains(b), isFalse, reason: '$path: $b');
+        }
+      }
+    }
+  });
+
+  test('Android manifest: izinler, servis, ikon; klima alarmı', () {
     final m = File('android/app/src/main/AndroidManifest.xml')
         .readAsStringSync();
     for (final p in [
@@ -68,8 +106,18 @@ void main() {
     ]) {
       expect(m.contains('android.permission.$p'), isTrue, reason: p);
     }
-    expect(m.contains('SCHEDULE_EXACT_ALARM'), isFalse);
-    expect(m.contains('USE_EXACT_ALARM'), isFalse);
+    expect(m.contains('android.permission.USE_EXACT_ALARM'), isTrue);
+    expect(
+      RegExp(r'SCHEDULE_EXACT_ALARM"\s+android:maxSdkVersion="32"').hasMatch(m),
+      isTrue,
+    );
+    for (final c in [
+      'androidalarmmanager.AlarmService',
+      'androidalarmmanager.AlarmBroadcastReceiver',
+      'androidalarmmanager.RebootBroadcastReceiver',
+    ]) {
+      expect(m.contains(c), isTrue, reason: c);
+    }
     expect(
       m.contains(
         'com.pravera.flutter_foreground_task.service.ForegroundService',

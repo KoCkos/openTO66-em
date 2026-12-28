@@ -70,6 +70,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     await DiagLog.instance.flush();
     return DiagLog.instance.export(
       environment: [...await diagEnvironment(), ...state],
+      background: await DiagLog.instance.readBackground(),
     );
   }
 

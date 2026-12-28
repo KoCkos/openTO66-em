@@ -9,6 +9,8 @@
 ///    böyle yinelenmez.
 ///  * Sonuçtan sonra durum (salt okunur) birkaç kez yeniden okunur; araç komutu
 ///    geç uygulayabilir.
+///  * 15 dakikadan uzun süre seçiliyse açma isteği bir sürdürme oturumu kurar
+///    (bkz. `climate/`); kapatma isteği oturumu komuttan önce bitirir.
 library;
 
 import 'dart:async';
@@ -21,6 +23,10 @@ import '../cloud/climate_grpc.dart';
 import '../cloud/cloud_providers.dart';
 import '../cloud/models.dart';
 import '../cloud/unit_convert.dart';
+import '../climate/climate_engine.dart';
+import '../climate/climate_providers.dart';
+import '../climate/climate_sessions.dart';
+import '../climate/climate_store.dart';
 import '../core/app_config.dart';
 import '../diag/diag_log.dart';
 import 'ui_providers.dart';
@@ -135,6 +141,12 @@ class _Run {
   bool seen = false;
   bool finished = false;
 
+  /// Bu isteğin oturum işlemi; bitince (varsa) oturum kimliği.
+  Future<String?>? session;
+
+  /// Süre uzatılamadıysa sonuç mesajının yerine gösterilir.
+  String? sessionNotice;
+
   /// Saate erken yanıt: sonuç ya da uyandırma aşaması.
   final reply = Completer<bool>();
   late final Future<void> done;
@@ -213,17 +225,22 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
   static const Duration staleAfter = Duration(minutes: 10);
 
   /// Bir dokunuşta en çok gönderim.
-  static const int maxSends = 3;
+  static const int maxSends = ClimateLimits.maxSends;
 
   /// Dokunuştan bu kadar sonra yeni gönderim başlatılmaz.
-  static const Duration sendWindow = Duration(minutes: 4);
+  static const Duration sendWindow = ClimateLimits.sendWindow;
 
   /// Yeniden göndermeden önceki bekleme.
-  static const Duration retryDelay = Duration(seconds: 5);
+  static const Duration retryDelay = ClimateLimits.retryDelay;
 
   /// Araç, bu süre içinde yanıtlanmış bir komuttan sonrakini reddedebilir;
   /// hemen yinelemek işe yaramaz.
-  static const Duration cooldown = Duration(minutes: 10);
+  static const Duration cooldown = ClimateLimits.cooldown;
+
+  /// Otomatik taraf gönderim yapıyorsa en çok bu kadar beklenir.
+  static const Duration lockWait = Duration(minutes: 2);
+  static const String busyNotice =
+      'Önceki klima komutu hâlâ sürüyor. Birkaç dakika sonra yeniden deneyin.';
 
   static const String wakingNotice =
       'Araç uykuda olabilir. Uyandırılıyor, birkaç dakika sürebilir; '
@@ -273,6 +290,11 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
       _seeded = true;
       target = _clamp(t);
     }
+    final sessions = _ref.read(climateSessionsProvider);
+    final vin = _ref.read(selectedVehicleProvider)?.vin;
+    if (sessions != null && vin != null && s.activate != null) {
+      unawaited(sessions.observed(vehicleKeyFor(vin), s.activate!));
+    }
     final done = state.requested != null && s.activate == state.requested;
     if (done) _cancelChecks();
     state = state._with(
@@ -301,6 +323,7 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
     if (track.stale) return;
     _endTrack();
     run.seen = true;
+    if (run.activate) _sessionAccepted(run, seen: true);
     _log('araç istenen durumu bildirdi (${_elapsed(run)})');
     state = state._with(
       sending: false,
@@ -364,7 +387,7 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
       if (!(_run?.guard?.isActive ?? false)) stop();
       return Future<void>.value();
     }
-    return _start(!state.on)?.done ?? Future<void>.value();
+    return _start(!state.on, tap: true)?.done ?? Future<void>.value();
   }
 
   /// Hedefi değiştirir; klima açıksa kısa süre sonra uygular.
@@ -374,12 +397,15 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
     _seeded = true;
     state = state._with(target: t);
     _markStale();
+    if (_ref.read(climateSessionsProvider) case final sessions?) {
+      unawaited(sessions.setTarget(t));
+    }
     // Uyandırma sürerken sıradaki gönderim yeni hedefi kullanır.
     if (!state.on || state.waking) return;
     _apply?.cancel();
     _apply = Timer(applyDelay, () {
       _apply = null;
-      _start(true);
+      _start(true, tap: false);
     });
   }
 
@@ -392,16 +418,18 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
     final running = _run;
     if (state.waking && running != null) {
       // İkinci komut gitmez; sıradaki gönderim yeni isteği kullanır.
+      final changed = running.activate != on;
       running.activate = on;
       _seeded = true;
       state = state._with(target: _clamp(target), wakingFor: () => on);
+      if (!on || changed) _sessionIntent(running);
       _markStale();
       return Future<bool>.value(true);
     }
     if (state.sending) return Future<bool>.value(false);
     _seeded = true;
     state = state._with(target: _clamp(target));
-    return _start(on)?.reply.future ?? Future<bool>.value(false);
+    return _start(on, tap: true)?.reply.future ?? Future<bool>.value(false);
   }
 
   /// Uyandırmayı durdurur: başka gönderim yapılmaz. Yoldaki komutun akışı
@@ -410,6 +438,7 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
     final run = _run;
     if (run == null || !state.waking) return;
     run.stopped = true;
+    if (run.activate) _sessionRemove(run, 'yeniden deneme durduruldu');
     _log('kullanıcı durdurdu (${_elapsed(run)})');
     state = state._with(
       sending: run.inFlight,
@@ -420,7 +449,46 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
     run.wake();
   }
 
-  _Run? _start(bool activate) {
+  /// Açma: seçili süreye göre oturum kurulur. Kapatma: oturum hemen biter.
+  void _sessionIntent(_Run run) {
+    final sessions = _ref.read(climateSessionsProvider);
+    if (sessions == null) return;
+    run.sessionNotice = null;
+    if (!run.activate) {
+      run.session = sessions.turnOff().then<String?>((_) => null);
+    } else {
+      run.session = sessions.begin(vehicleKeyFor(run.vin), state.target).then((
+        r,
+      ) {
+        run.sessionNotice = r.notice;
+        return r.id;
+      });
+    }
+  }
+
+  void _withSession(
+    _Run run,
+    Future<void> Function(ClimateSessions sessions, String id) job,
+  ) {
+    final sessions = _ref.read(climateSessionsProvider);
+    final session = run.session;
+    if (sessions == null || session == null) return;
+    unawaited(
+      session.then((id) async {
+        if (id != null) await job(sessions, id);
+      }),
+    );
+  }
+
+  void _sessionAccepted(_Run run, {bool seen = false}) =>
+      _withSession(run, (s, id) => s.accept(id, seen: seen));
+
+  void _sessionRemove(_Run run, String why) =>
+      _withSession(run, (s, id) => s.remove(id, why));
+
+  /// [tap]: kullanıcının aç/kapat isteği; `false` ise yalnızca sıcaklık
+  /// uygulanıyor ve oturum olduğu gibi kalır.
+  _Run? _start(bool activate, {required bool tap}) {
     if (!mounted || state.sending) return null;
     final vin = _ref.read(selectedVehicleProvider)?.vin;
     if (vin == null) return null;
@@ -436,6 +504,7 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
       afterRecent: last != null && now.difference(last) < cooldown,
     );
     state = state._with(sending: true);
+    if (tap || !activate) _sessionIntent(run);
     _beginTrack(run);
     run.done = _drive(run);
     return run;
@@ -514,6 +583,25 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
   }
 
   Future<bool> _attempts(_Run run) async {
+    // Kapatmada oturum, komut gitmeden silinmiş olmalı.
+    if (run.session case final session?) await session;
+    ClimateRelease? release;
+    if (_ref.read(climateSendLockProvider) case final lock?) {
+      try {
+        release = await lock.acquire(lockWait);
+        if (release == null) return _fail(run, busyNotice);
+      } on Object catch (e) {
+        _log('gönderim kilidi kurulamadı: ${e.runtimeType}');
+      }
+    }
+    try {
+      return await _sendLoop(run);
+    } finally {
+      await release?.call();
+    }
+  }
+
+  Future<bool> _sendLoop(_Run run) async {
     var verdict = unreachableNotice;
     // Bir önceki isteğin akışı sürüyorsa kesilmez, bitmesi beklenir.
     if (_open case final open?) {
@@ -626,6 +714,7 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
     if (run.seen) return true;
     if (!_current(run)) return false;
     _endTrack();
+    if (activate) _sessionAccepted(run, seen: seen);
     _log('tamamlandı: ${run.sends} gönderim, ${_elapsed(run)}');
     state = state._with(
       sending: false,
@@ -633,7 +722,9 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
       wakingFor: () => null,
       reported: seen ? () => activate : null,
       requested: () => activate,
-      notice: seen
+      notice: activate && run.sessionNotice != null
+          ? run.sessionNotice
+          : seen
           ? (activate ? 'Klima açıldı.' : 'Klima kapandı.')
           : activate
           ? 'Klima ${target.round()}° için açılıyor.'
@@ -647,7 +738,7 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
         (wanted != activate || (activate && state.target != target))) {
       _apply = Timer(applyDelay, () {
         _apply = null;
-        _start(wanted);
+        _start(wanted, tap: wanted != activate);
       });
     }
     return true;
@@ -656,6 +747,13 @@ class ClimateControlController extends StateNotifier<ClimateControlState> {
   bool _fail(_Run run, String message) {
     if (run.seen) return true;
     if (!_current(run)) return false;
+    if (run.activate && !run.stopped) {
+      if (message == unreachableNotice) {
+        _withSession(run, (s, id) => s.unresolved(id));
+      } else {
+        _sessionRemove(run, 'açma isteği sonuçsuz');
+      }
+    }
     // Komut yola çıktıysa araç onu sonradan uygulayabilir: takip sürer.
     final track = _track;
     if (message == unreachableNotice || run.stopped) {

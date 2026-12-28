@@ -146,7 +146,8 @@ final bleConnectedDevicesProvider =
           BleGatt.serviceUuid,
         );
         return [
-          for (final d in (found ?? const []).whereType<Map<Object?, Object?>>())
+          for (final d
+              in (found ?? const []).whereType<Map<Object?, Object?>>())
             if (d['id'] case final String id)
               BleScanResult(
                 deviceId: id,

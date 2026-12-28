@@ -18,6 +18,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/temp_dial.dart';
 import 'climate_control.dart';
+import 'climate_duration_section.dart';
 import 'ui_providers.dart';
 import 'ui_utils.dart';
 
@@ -201,6 +202,7 @@ class ClimateScreen extends ConsumerWidget {
               ? 'Sıcaklığı değiştirdiğinizde kendiliğinden uygulanır.'
               : 'Klimanın çalışmaya başlaması birkaç dakika sürebilir.',
         ),
+        const ClimateDurationSection(),
       ],
     );
   }

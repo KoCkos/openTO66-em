@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
+import '../climate/climate_providers.dart';
 import '../ble/smart_access_providers.dart';
 import '../home_widget/widget_providers.dart';
 import '../notifications/notification_providers.dart';
@@ -21,6 +22,8 @@ Future<void> signOut(ProviderContainer container) async {
     }
   }
 
+  // Klima oturumu ve planlar hemen durur.
+  await attempt(() => container.read(climateSessionsProvider)?.signedOut());
   // Önce araç bağlantısını bırak.
   if (container.exists(smartAccessControllerProvider)) {
     await attempt(

@@ -440,20 +440,23 @@ void main() {
         });
       }
 
-      test('kendiliğinden bağlanma tanımadığı bağlı aracı kabul etmez', () async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        await env.vault.savePairedCar(
-          kLinkAccountId,
-          kLinkVin,
-          const PairedCar(deviceId: 'benim', name: 'Example Car BENIM'),
-        );
-        env.controller.knownOutOfRange = true;
-        env.connectedDevices = () async => [car];
-        env.transport.scanResults = const [];
-        await c.read(vehicleLinkProvider.notifier).connectQuietly();
-        expect(env.controller.deviceIds, ['benim']);
-        expect(env.transport.scanCalls, 1);
-      });
+      test(
+        'kendiliğinden bağlanma tanımadığı bağlı aracı kabul etmez',
+        () async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          await env.vault.savePairedCar(
+            kLinkAccountId,
+            kLinkVin,
+            const PairedCar(deviceId: 'benim', name: 'Example Car BENIM'),
+          );
+          env.controller.knownOutOfRange = true;
+          env.connectedDevices = () async => [car];
+          env.transport.scanResults = const [];
+          await c.read(vehicleLinkProvider.notifier).connectQuietly();
+          expect(env.controller.deviceIds, ['benim']);
+          expect(env.transport.scanCalls, 1);
+        },
+      );
 
       test('adsız kaydedilen araç başka adsız cihazla karışmaz', () {
         const known = PairedCar(deviceId: 'benim', name: '');
@@ -461,24 +464,23 @@ void main() {
         expect(known.matches('baska', ''), isFalse);
       });
 
-      test('iPhone adsız (yalnız servisten tanınan) aracı kabul eder', () async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        env.transport.scanResults = const [
-          BleScanResult(deviceId: 'adsiz', name: '', rssi: -40),
-        ];
-        expect(await connect(), isTrue);
-        expect(env.controller.deviceIds, ['adsiz']);
-      });
+      test(
+        'iPhone adsız (yalnız servisten tanınan) aracı kabul eder',
+        () async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          env.transport.scanResults = const [
+            BleScanResult(deviceId: 'adsiz', name: '', rssi: -40),
+          ];
+          expect(await connect(), isTrue);
+          expect(env.controller.deviceIds, ['adsiz']);
+        },
+      );
 
       test('Android eşleşmesi denetlenemeyen adsız sonucu atlar', () async {
         env.bonded = true;
         env.transport.scanResults = const [
           BleScanResult(deviceId: 'adsiz', name: '', rssi: -40),
-          BleScanResult(
-            deviceId: 'adli',
-            name: 'Example Car TEST',
-            rssi: -40,
-          ),
+          BleScanResult(deviceId: 'adli', name: 'Example Car TEST', rssi: -40),
         ];
         expect(await connect(), isTrue);
         expect(env.controller.deviceIds, ['adli']);

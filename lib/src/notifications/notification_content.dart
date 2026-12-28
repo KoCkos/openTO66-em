@@ -19,6 +19,11 @@ enum NotifyChannel {
     'live_charge',
     'Canlı şarj',
     'Şarj sırasında sessiz, kalıcı ilerleme bildirimi.',
+  ),
+  climate(
+    'climate',
+    'Klima',
+    'Klima sürdürme ve zamanlanmış klima bildirimleri.',
   );
 
   const NotifyChannel(this.id, this.title, this.description);
@@ -59,6 +64,7 @@ class NotificationContent {
     required this.channel,
     required this.target,
     this.silent = false,
+    this.ongoing = false,
   });
 
   final int id;
@@ -70,6 +76,9 @@ class NotificationContent {
   /// Sessiz saatlerde sessiz teslim.
   final bool silent;
 
+  /// Kaydırıp kapatılamayan durum bildirimi (Android).
+  final bool ongoing;
+
   String get payload => target.payload;
 
   NotificationContent withSilent(bool v) => NotificationContent(
@@ -79,6 +88,7 @@ class NotificationContent {
     channel: channel,
     target: target,
     silent: v,
+    ongoing: ongoing,
   );
 }
 
@@ -246,3 +256,53 @@ String liveChargeText({
   }
   return parts.join(' · ');
 }
+
+/// Klima bildirimlerinin kimlikleri.
+const int kClimateOngoingId = 2000;
+const int _climateEventId = 2001;
+const int _climatePlanId = 2100;
+
+NotificationContent _climate(
+  int id,
+  String title,
+  String body, {
+  bool ongoing = false,
+}) => NotificationContent(
+  id: id,
+  title: title,
+  body: body,
+  channel: NotifyChannel.climate,
+  target: NotifyTarget.climate,
+  silent: ongoing,
+  ongoing: ongoing,
+);
+
+/// [detail]: "14:45'e kadar · 22°".
+NotificationContent climateOngoing(String detail, {bool opening = false}) =>
+    _climate(
+      kClimateOngoingId,
+      opening ? 'Klima açılıyor' : 'Klima açık tutuluyor',
+      detail,
+      ongoing: true,
+    );
+
+NotificationContent climatePlanStarted(double target) => _climate(
+  _climateEventId,
+  'Zamanlanmış klima açıldı',
+  '${target.round()}° için açma komutu gönderildi.',
+);
+
+NotificationContent climatePlanSkipped(int? slot, String why) => _climate(
+  slot == null ? _climateEventId : _climatePlanId + slot,
+  'Zamanlanmış klima açılmadı',
+  'Neden: $why.',
+);
+
+NotificationContent climateEnded(String why) =>
+    _climate(_climateEventId, 'Klima sürdürme bitti', 'Neden: $why.');
+
+NotificationContent climateResumeReminder() =>
+    _climate(0, 'Klima', 'Klima kapanmış olabilir. Sürdürmek için dokunun.');
+
+NotificationContent climatePlanReminder() =>
+    _climate(0, 'Klima', 'Klima zamanı: açmak için dokunun.');

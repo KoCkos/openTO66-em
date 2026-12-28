@@ -26,6 +26,8 @@ import '../widgets/pairing_code_card.dart';
 import '../widgets/primary_button.dart';
 import 'car_finder.dart';
 import 'car_pose.dart';
+import '../climate/climate_model.dart';
+import '../climate/climate_providers.dart';
 import 'climate_control.dart';
 import 'quick_command.dart';
 import 'ui_providers.dart';
@@ -385,6 +387,7 @@ class ClimateCard extends ConsumerWidget {
     final c = ref.watch(climateControlProvider);
     final ctrl = ref.read(climateControlProvider.notifier);
     String deg(UnitValue? v) => v == null ? '—' : '${fmtNum(v.value)}°';
+    final session = ref.watch(climateSessionsProvider)?.data.session;
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
       child: Row(
@@ -413,8 +416,12 @@ class ClimateCard extends ConsumerWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          'İç ${deg(inside)} · Dış ${deg(outside)}',
+                          session != null && session.duration.extended
+                              ? '${clockTo(session.deadline)} kadar'
+                              : 'İç ${deg(inside)} · Dış ${deg(outside)}',
+                          key: const Key('climate_card_sub'),
                           maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: t.rowSub,
                         ),
                       ],

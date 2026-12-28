@@ -39,6 +39,10 @@ class DiagLog {
   final DateTime Function() _clock;
   final List<String> _lines = <String>[];
   File? _file;
+  File? _background;
+
+  /// Arka plan izolatında: satırlar ortak dosyanın sonuna eklenir.
+  bool _append = false;
   Timer? _timer;
   bool _dirty = false;
   Future<void> _io = Future<void>.value();
@@ -63,6 +67,7 @@ class DiagLog {
       _lines.add('$stamp $entry');
       _trim();
     }
+    if (_append) _appendLine(_lines.last);
     _save();
     // Uygulama hatadan sonra kapanabilir: beklemeden yazılır.
     if (tag == 'HATA') _write();
@@ -81,13 +86,64 @@ class DiagLog {
         _trim();
       }
       _file = file;
+      _background = File('${dir.path}/$_backgroundName');
       _save();
     } on Object {
       // Dosya okunamıyorsa günlük yalnız bellekte tutulur.
     }
   }
 
+  static const String _backgroundName = 'diag-arka.log';
+
+  /// Alarm ve iş izolatları için. Ana günlük dosyasını yeniden yazmaz, yalnız
+  /// ayrı dosyaya ekler; böylece izolatlar birbirinin satırlarını silmez.
+  /// [export] çağrılmadan önce [readBackground] ile birleştirilir. Ana izolatta
+  /// ([attach] yapılmışsa) etkisizdir.
+  Future<void> attachBackground(Directory dir) async {
+    if (_file != null || _append) return;
+    try {
+      await dir.create(recursive: true);
+      final file = File('${dir.path}/$_backgroundName');
+      if (await file.exists() && await file.length() > 200 * 1024) {
+        final old = await file.readAsLines();
+        await file.writeAsString('${old.skip(old.length ~/ 2).join('\n')}\n');
+      }
+      _background = file;
+      _append = true;
+    } on Object {
+      // Günlük uygulamayı asla düşürmez.
+    }
+  }
+
+  void _appendLine(String line) {
+    try {
+      _background!.writeAsStringSync('$line\n', mode: FileMode.append);
+    } on Object {
+      // Disk dolu vb.
+    }
+  }
+
+  /// Arka plan izolatlarının satırları.
+  Future<List<String>> readBackground() async {
+    final file = _background;
+    try {
+      if (file == null || !await file.exists()) return const [];
+      return [
+        for (final l in await file.readAsLines())
+          if (l.isNotEmpty) l,
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
   Future<void> clear() {
+    try {
+      final other = _background;
+      if (other != null && other.existsSync()) other.deleteSync();
+    } on Object {
+      // Silinemezse sonraki temizlemede.
+    }
     _lines.clear();
     _lastEntry = null;
     _save();
@@ -102,14 +158,27 @@ class DiagLog {
   }
 
   /// Paylaşılacak dosyanın tam metni.
-  String export({required List<String> environment}) => <String>[
-    'openTO66 teşhis günlüğü',
-    ...environment,
-    'Satır: ${_lines.length}',
-    '---',
-    ..._lines,
-    '',
-  ].join('\n');
+  String export({
+    required List<String> environment,
+    List<String> background = const [],
+  }) {
+    // Satırlar zaman damgasıyla başlar: damgaya göre birleştirilir.
+    final all = background.isEmpty
+        ? _lines
+        : ([..._lines, ...background]..sort(
+            (a, b) => a
+                .substring(0, a.length < 23 ? a.length : 23)
+                .compareTo(b.substring(0, b.length < 23 ? b.length : 23)),
+          ));
+    return <String>[
+      'openTO66 teşhis günlüğü',
+      ...environment,
+      'Satır: ${all.length}',
+      '---',
+      ...all,
+      '',
+    ].join('\n');
+  }
 
   void _trim() {
     if (_lines.length > capacity) {

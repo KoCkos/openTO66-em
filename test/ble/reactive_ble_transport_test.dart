@@ -98,9 +98,9 @@ void main() {
         _device('yabanci', 'Kulaklik'),
       ];
     final stats = BleScanStats();
-    final results = await ReactiveBleTransport(
-      injected: ble,
-    ).scan(stats: stats).toList();
+    final results = await ReactiveBleTransport(injected: ble)
+        .scan(stats: stats)
+        .toList();
     expect(results.map((r) => r.deviceId), ['ad', 'servis', 'adsiz-servis']);
     expect(results.last.name, isEmpty);
     expect(stats.seen, hasLength(5));

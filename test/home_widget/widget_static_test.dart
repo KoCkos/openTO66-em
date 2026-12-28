@@ -240,8 +240,6 @@ void main() {
       m.contains('es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver'),
       isTrue,
     );
-    expect(m.contains('SCHEDULE_EXACT_ALARM'), isFalse);
-    expect(m.contains('USE_EXACT_ALARM'), isFalse);
     for (final n in ['battery', 'charge', 'climate', 'tires', 'shortcuts']) {
       final x = _read('$_res/xml/tw_widget_${n}_info.xml');
       expect(x.contains('android:updatePeriodMillis="0"'), isTrue, reason: n);

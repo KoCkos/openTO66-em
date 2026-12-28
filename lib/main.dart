@@ -22,6 +22,8 @@ import 'src/router/app_router.dart';
 import 'src/secure_key/secure_key_channel.dart';
 import 'src/theme/app_theme.dart';
 import 'src/ui/appearance/appearance_providers.dart';
+import 'src/climate/climate_entry.dart';
+import 'src/ui/climate_host.dart';
 import 'src/ui/monitor_lifecycle_host.dart';
 import 'src/ui/offline_access.dart';
 import 'src/ui/ui_providers.dart';
@@ -111,11 +113,13 @@ Future<void> runOpenTo66({List<Override> overrides = const []}) async {
   } on Object {
     // Platform eklentisi yoksa (masaüstü/test) uygulama yine açılır.
   }
+  await initializeClimateAlarms();
   runApp(
     ProviderScope(
       overrides: <Override>[
         ...buildWiringOverrides(),
         sharedPreferencesProvider.overrideWithValue(prefs),
+        ...buildClimateOverrides(prefs),
         ...overrides,
       ],
       child: const OpenTo66App(),
@@ -163,7 +167,9 @@ class _OpenTo66AppState extends ConsumerState<OpenTo66App> {
       themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
       builder: (context, child) => MonitorLifecycleHost(
-        child: WatchLifecycleHost(child: child ?? const SizedBox.shrink()),
+        child: ClimateHost(
+          child: WatchLifecycleHost(child: child ?? const SizedBox.shrink()),
+        ),
       ),
     );
   }

@@ -57,6 +57,9 @@ class LocalNotifier implements AppNotifier {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
 
+  /// Sonradan `onTap` vermeden yapılan başlatma dokunma işleyicisini silmez.
+  void Function(String? payload)? _onTap;
+
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
@@ -68,6 +71,7 @@ class LocalNotifier implements AppNotifier {
 
   @override
   Future<void> initialize({void Function(String? payload)? onTap}) async {
+    if (onTap != null) _onTap = onTap;
     if (_ready) return;
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -79,10 +83,14 @@ class LocalNotifier implements AppNotifier {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: (r) => onTap?.call(r.payload),
+      onDidReceiveNotificationResponse: (r) => _onTap?.call(r.payload),
     );
     if (_isAndroid) {
-      for (final c in const [NotifyChannel.charge, NotifyChannel.alerts]) {
+      for (final c in const [
+        NotifyChannel.charge,
+        NotifyChannel.alerts,
+        NotifyChannel.climate,
+      ]) {
         await _android?.createNotificationChannel(
           AndroidNotificationChannel(
             c.id,
@@ -145,6 +153,9 @@ class LocalNotifier implements AppNotifier {
       silent: c.silent,
       playSound: !c.silent,
       enableVibration: !c.silent,
+      ongoing: c.ongoing,
+      autoCancel: !c.ongoing,
+      onlyAlertOnce: c.ongoing,
     );
     final ios = DarwinNotificationDetails(
       presentSound: !c.silent,

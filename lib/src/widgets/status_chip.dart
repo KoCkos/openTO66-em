@@ -43,11 +43,14 @@ class StatusChip extends StatelessWidget {
             Icon(icon, size: 12, color: fg),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            style: t.chipText.copyWith(color: fg),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: t.chipText.copyWith(color: fg),
+            ),
           ),
         ],
       ),

@@ -19,8 +19,7 @@
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
 
-    <!-- Arka plan izleme + yerel bildirimler.
-         Kesin (exact) alarm izni KULLANILMAZ. -->
+    <!-- Arka plan izleme + yerel bildirimler. -->
     <!-- Android 13+: bildirim izni; yalnızca Ayarlar > Bildirimler butonuyla istenir. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Şarj sırasında canlı takip ön plan servisi (dataSync, Android 14+). -->
@@ -30,6 +29,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Ön plan servisi (flutter_foreground_task allowWakeLock). -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Klima zamanlaması ve sürdürme: kullanıcının kurduğu saatte uyanmak
+         için kesin alarm. Android 13+ USE_EXACT_ALARM, 12 SCHEDULE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32"/>
 
     <application
         android:label="openTO66"
@@ -181,13 +185,32 @@
         </receiver>
 
         <!-- home_widget: planlı (soluk gösterim için) yeniden çizim ve yeniden
-             başlatma sonrası geri yükleme. Kesin alarm kullanılmaz. -->
+             başlatma sonrası geri yükleme. -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- Klima alarmları (android_alarm_manager_plus). Açılış alıcısı,
+             kurulu alarmları yeniden başlatmadan sonra geri yükler; eklenti
+             alarm kurulunca onu etkinleştirir. -->
+        <service
+            android:name="dev.fluttercommunity.plus.androidalarmmanager.AlarmService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"/>
+        <receiver
+            android:name="dev.fluttercommunity.plus.androidalarmmanager.AlarmBroadcastReceiver"
+            android:exported="false"/>
+        <receiver
+            android:name="dev.fluttercommunity.plus.androidalarmmanager.RebootBroadcastReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
             </intent-filter>
         </receiver>
 

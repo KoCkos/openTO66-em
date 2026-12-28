@@ -493,8 +493,9 @@ class ApiProfileStore {
 
   final SharedPreferences? _prefs;
 
-  /// Bozuk veya eski biçimli kayıt yok sayılır.
-  ApiProfile? load() {
+  /// Bozuk veya eski biçimli kayıt yok sayılır. [log] `false` ise geçerli dosya
+  /// günlüğe yeniden yazılmaz (sık çalışan alarm turları).
+  ApiProfile? load({bool log = true}) {
     final raw = _prefs?.getString(key);
     if (raw == null) {
       DiagLog.instance.add('API DOSYASI', 'kayıtlı dosya yok');
@@ -502,7 +503,7 @@ class ApiProfileStore {
     }
     try {
       final profile = ApiProfile.parse(raw);
-      logApiFile(profile, 'kayıtlı');
+      if (log) logApiFile(profile, 'kayıtlı');
       return profile;
     } on ApiProfileFormatException catch (e) {
       DiagLog.instance.add('API DOSYASI', 'kayıtlı dosya: ${e.logReason}');
