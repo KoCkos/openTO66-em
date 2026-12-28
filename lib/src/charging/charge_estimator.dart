@@ -407,9 +407,13 @@ abstract final class ChargeEstimator {
   /// örnekler tek kesintidir (başlangıç = önceki şarj örneği, bitiş = şarjın
   /// sürdüğü ilk örnek; mod = en kötü mod). [includeOngoing] açıkken, oturum
   /// sonunda hâlâ süren kesinti son örneğe kadar eklenir.
+  ///
+  /// [targetPercent] verilirse, hedefe ulaşıldıktan (ya da araç "tamamlandı"
+  /// dedikten) sonra süren duraklama kesinti sayılmaz; hata modu sayılır.
   static List<ChargeInterruption> interruptions(
     List<ChargeSample> run, {
     bool includeOngoing = true,
+    int? targetPercent,
   }) {
     final out = <ChargeInterruption>[];
     int? lastCharge;
@@ -440,7 +444,18 @@ abstract final class ChargeEstimator {
         }
       }
     }
-    if (includeOngoing && pendingFrom != null) {
+    var finished = false;
+    if (targetPercent != null &&
+        pendingFrom != null &&
+        ChargeInterruption.rank(worst) < ChargeInterruption.rank('ERROR')) {
+      final atStop = run[pendingFrom].soc;
+      final latest = run.last.soc;
+      finished =
+          worst.contains('COMPLETE') ||
+          (atStop != null && atStop >= targetPercent) ||
+          (latest != null && latest >= targetPercent);
+    }
+    if (includeOngoing && pendingFrom != null && !finished) {
       out.add(
         ChargeInterruption(
           start: run[pendingFrom].at,
@@ -517,7 +532,9 @@ abstract final class ChargeEstimator {
       run: run,
       pricePerKwh: pricePerKwh,
       dataAt: DateTime.tryParse(summary.lastSyncAt ?? '') ?? summary.fetchedAt,
-      interruptions: active ? interruptions(run.samples) : const [],
+      interruptions: active
+          ? interruptions(run.samples, targetPercent: targetPercent)
+          : const [],
     );
   }
 

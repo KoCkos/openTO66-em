@@ -9,13 +9,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'charge_session_store.dart';
 
-/// Seçilebilir tahmin hedefleri.
+/// Tek dokunuşla seçilen hedefler; arada her tam yüzde de girilebilir.
 const List<int> kChargeTargets = [80, 90, 100];
+
+/// Seçilebilen hedef aralığı.
+const int kMinChargeTarget = 50;
+const int kMaxChargeTarget = 100;
+
+bool isValidChargeTarget(int percent) =>
+    percent >= kMinChargeTarget && percent <= kMaxChargeTarget;
+
+/// Saklı değer → hedef; yoksa ya da geçersizse %100.
+int sanitizeChargeTarget(int? stored) =>
+    stored != null && isValidChargeTarget(stored) ? stored : kMaxChargeTarget;
 
 class ChargingPrefs {
   const ChargingPrefs({this.targetPercent = 100, this.pricePerKwh});
 
-  /// Tahmin hedefi: 80 / 90 / 100 (varsayılan 100).
+  /// Tahmin hedefi: 50–100 arası tam yüzde (varsayılan 100).
   final int targetPercent;
 
   /// Opsiyonel elektrik fiyatı (₺/kWh).
@@ -37,14 +48,14 @@ class ChargingPrefsNotifier extends StateNotifier<ChargingPrefs> {
     final target = p?.getInt(ChargePrefKeys.targetPercent);
     final price = p?.getDouble(ChargePrefKeys.pricePerKwh);
     return ChargingPrefs(
-      targetPercent: kChargeTargets.contains(target) ? target! : 100,
+      targetPercent: sanitizeChargeTarget(target),
       pricePerKwh: (price != null && price > 0) ? price : null,
     );
   }
 
   /// Tahmin hedefini değiştirir (yalnızca bu uygulamadaki tahmin).
   Future<void> setTarget(int percent) async {
-    if (!kChargeTargets.contains(percent)) return;
+    if (!isValidChargeTarget(percent)) return;
     state = state.copyWith(targetPercent: percent);
     await _prefs?.setInt(ChargePrefKeys.targetPercent, percent);
   }

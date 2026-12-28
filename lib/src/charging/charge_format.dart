@@ -63,3 +63,19 @@ String fmtAgoAt(DateTime then, {required DateTime now}) {
 
 /// "4,50 ₺".
 String fmtLira(double v) => '${fmtDecimal(v, digits: 2)} ₺';
+
+/// Sayıdan sonra gelen yönelme eki: %90'a, %95'e, %96'ya.
+String fmtDative(int n) {
+  if (n == 100) return 'e';
+  const tens = {
+    10: 'a', 20: 'ye', 30: 'a', 40: 'a', 50: 'ye',
+    60: 'a', 70: 'e', 80: 'e', 90: 'a', //
+  };
+  final t = tens[n];
+  if (t != null) return t;
+  const ones = {
+    1: 'e', 2: 'ye', 3: 'e', 4: 'e', 5: 'e',
+    6: 'ya', 7: 'ye', 8: 'e', 9: 'a', //
+  };
+  return ones[n % 10] ?? 'e';
+}

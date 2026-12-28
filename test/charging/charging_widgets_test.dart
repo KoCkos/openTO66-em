@@ -2,6 +2,7 @@
 // Şarj ekranı (hedef yalnızca tahmin, fiyat, son şarj, geçmiş) ve 60 sn otomatik
 // yenileme (yalnızca şarjda + ön planda + ekran üstteyken). Tüm veri sentetiktir.
 
+import 'package:flutter/cupertino.dart' show CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +45,7 @@ VehicleSummary _summary({
   double? energy = 38.65,
   int atMinute = 45,
   TripInfo? trip,
+  UnitValue? temperature,
 }) => VehicleSummary(
   vehicleKey: vehicleKeyFor(_vin),
   name: 'Test SUV',
@@ -59,6 +61,7 @@ VehicleSummary _summary({
   lastSyncAt: t0.add(Duration(minutes: atMinute)).toIso8601String(),
   fetchedAt: t0.add(Duration(minutes: atMinute)),
   lastChargeTrip: trip,
+  batteryTemperature: temperature,
 );
 
 const _trip = TripInfo(
@@ -415,12 +418,6 @@ void main() {
     ) async {
       await pumpScreen(tester);
       expect(
-        find.text(
-          'Yalnızca tahmin içindir; araçtaki şarj limitini değiştirmez.',
-        ),
-        findsOneWidget,
-      );
-      expect(
         find.textContaining('araçtaki şarj limitini değiştirmez'),
         findsOneWidget,
       );
@@ -459,6 +456,56 @@ void main() {
         expect(_textOf(tester, 'charge_stat_remaining'), isNot(before));
       },
     );
+
+    testWidgets('özel hedef %95: − / + ile ayarlanır ve seçili görünür', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = ChargeSessionStore();
+      for (final s in linearCharge(kw: 11, count: 15)) {
+        store.add(s);
+      }
+      final c = await pumpScreen(tester, store: store, prefs: prefs);
+      await tester.tap(find.byKey(const Key('charge_target_custom')));
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.byKey(const Key('charge_target_minus')));
+        await tester.pump();
+      }
+      expect(_textOf(tester, 'charge_target_value'), '%95');
+      await tester.tap(find.byKey(const Key('charge_target_save')));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(c.read(chargingPrefsProvider).targetPercent, 95);
+      expect(prefs.getInt(ChargePrefKeys.targetPercent), 95);
+      expect(find.text('Özel hedef: %95 · Değiştir'), findsOneWidget);
+      expect(find.text('Kalan süre (%95)'), findsOneWidget);
+      final segment = tester.widget<CupertinoSlidingSegmentedControl<int>>(
+        find.byKey(const Key('charge_target_segment')),
+      );
+      expect(segment.groupValue, isNull);
+    });
+
+    testWidgets('320 px ve 1,3 yazı ölçeğinde hedef seçimi taşmaz', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        ChargePrefKeys.targetPercent: 95,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await pumpScreen(tester, prefs: prefs);
+      tester.view.physicalSize = const Size(320, 2400);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.ensureVisible(find.byKey(const Key('charge_target_custom')));
+      await tester.tap(find.byKey(const Key('charge_target_custom')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(const Key('charge_target_slider')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('şarjda: istatistik ızgarası ve grafik dolu', (tester) async {
       final store = ChargeSessionStore();
@@ -501,6 +548,28 @@ void main() {
       expect(find.byKey(const Key('charge_stats')), findsNothing);
       expect(find.text('Oturum'), findsNothing);
       expect(find.byKey(const Key('charge_type_chip')), findsNothing);
+    });
+
+    testWidgets('batarya sıcaklığı: şarj yokken de görünür, bilinmiyorsa yok', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        summary: _summary(
+          raw: 'CHRGMODE_STANDBY',
+          charging: false,
+          temperature: const UnitValue(value: 24.3, unit: '°C', raw: 24.26),
+        ),
+      );
+      final row = find.byKey(const Key('charge_battery_temp'));
+      expect(
+        find.descendant(of: row, matching: find.text('24,3 °C')),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpScreen(tester, summary: _summary());
+      expect(find.byKey(const Key('charge_battery_temp')), findsNothing);
     });
 
     testWidgets('elektrik fiyatı: diyalogdan girilir, maliyet hücresi çıkar', (

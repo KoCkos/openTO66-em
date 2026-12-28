@@ -471,4 +471,58 @@ void main() {
       expect(snap.run.isEmpty, isTrue);
     });
   });
+
+  group('özel hedef %95', () {
+    final t0 = DateTime(2026, 12, 21, 10);
+    ChargeSample sample(int minute, int soc, {String? mode}) => ChargeSample(
+      at: t0.add(Duration(minutes: minute)),
+      soc: soc,
+      charging: mode == null,
+      chargeModeRaw: mode ?? 'CHRGMODE_AC',
+    );
+
+    test('kalan süre hedefe göre hesaplanır', () {
+      Duration left(int target) => ChargeEstimator.eta(
+        soc: 90,
+        energyKwh: null,
+        capacityKwh: 80,
+        powerKw: 8,
+        targetPercent: target,
+        now: t0,
+      )!.remaining;
+      expect(left(95), const Duration(minutes: 30));
+      expect(left(100), const Duration(hours: 1));
+      expect(left(80), Duration.zero);
+    });
+
+    test('hedefte duran şarj kesinti sayılmaz', () {
+      final run = [
+        sample(0, 93),
+        sample(5, 95),
+        sample(10, 95, mode: 'CHRGMODE_STANDBY'),
+      ];
+      int count(int? target) =>
+          ChargeEstimator.interruptions(run, targetPercent: target).length;
+      expect(count(95), 0);
+      expect(count(100), 1, reason: 'hedefe varılmadan duran şarj');
+    });
+
+    test('hedefte hata modu ve arada kalan duraklama yine sayılır', () {
+      expect(
+        ChargeEstimator.interruptions([
+          sample(0, 95),
+          sample(5, 95, mode: 'CHRGMODE_ERROR'),
+        ], targetPercent: 95),
+        hasLength(1),
+      );
+      expect(
+        ChargeEstimator.interruptions([
+          sample(0, 96),
+          sample(5, 96, mode: 'CHRGMODE_STANDBY'),
+          sample(10, 97),
+        ], targetPercent: 95),
+        hasLength(1),
+      );
+    });
+  });
 }

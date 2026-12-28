@@ -105,7 +105,7 @@ class ChargingCard extends ConsumerWidget {
     if (eta == null) return const [];
     final line = eta.remaining == Duration.zero
         ? "%${s.targetPercent} hedefine ulaşıldı"
-        : "%${s.targetPercent}'e ${fmtDuration(eta.remaining)} · ~${fmtClock(eta.finishAt)}";
+        : "%${s.targetPercent}'${fmtDative(s.targetPercent)} ${fmtDuration(eta.remaining)} · ~${fmtClock(eta.finishAt)}";
     return [
       const SizedBox(height: 8),
       Text(

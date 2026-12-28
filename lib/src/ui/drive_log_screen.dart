@@ -14,7 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../charging/charging_providers.dart' show clockProvider;
+import '../charging/charging_providers.dart'
+    show chargingPrefsProvider, clockProvider;
+import '../charging/charge_format.dart' show fmtLira;
 import '../cloud/drive_models.dart';
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
@@ -23,6 +25,7 @@ import '../widgets/glass_circle_button.dart';
 import '../widgets/grouped_list.dart';
 import '../widgets/note_card.dart';
 import '../widgets/status_chip.dart';
+import 'drive_cost.dart';
 import 'drive_format.dart';
 import 'drive_log_providers.dart';
 import 'ui_providers.dart';
@@ -112,6 +115,7 @@ class _DriveLogView {
     final q = ref.watch(driveQueryProvider);
     final value = ref.watch(driveOverviewProvider);
     final now = ref.watch(clockProvider)();
+    final price = ref.watch(chargingPrefsProvider.select((p) => p.pricePerKwh));
     // Yenilemede (pull-to-refresh) eski veri kalır; dönem/araç değişiminde
     // (reload) yükleniyor gösterilir → eski dönemin verisi görünmez.
     final data = value.when(
@@ -126,7 +130,8 @@ class _DriveLogView {
       AsyncBody<DriveOverview>(
         value: value,
         onRetry: () => ref.invalidate(driveOverviewProvider),
-        builder: (context, d) => _OverviewHeader(overview: d, period: q.period),
+        builder: (context, d) =>
+            _OverviewHeader(overview: d, period: q.period, price: price),
       ),
     ];
     final slivers = <Widget>[
@@ -140,6 +145,7 @@ class _DriveLogView {
               child: _JourneyCard(
                 key: ValueKey('drive_item_$i'),
                 journey: j,
+                price: price,
                 onTap: () => showDriveDetailSheet(context, j),
               ),
             );
@@ -223,10 +229,17 @@ class _PeriodPicker extends ConsumerWidget {
 }
 
 class _OverviewHeader extends StatelessWidget {
-  const _OverviewHeader({required this.overview, required this.period});
+  const _OverviewHeader({
+    required this.overview,
+    required this.period,
+    required this.price,
+  });
 
   final DriveOverview overview;
   final DrivePeriod period;
+
+  /// ₺/kWh; null → maliyet gösterilmez.
+  final double? price;
 
   @override
   Widget build(BuildContext context) {
@@ -241,6 +254,10 @@ class _OverviewHeader extends StatelessWidget {
     final drives = o.driveCountIsPartial
         ? '${o.driveCount}+'
         : '${o.driveCount}';
+    // Yanıtta dönem enerjisi yok; yüklenen kayıtlar eksik olabileceği için
+    // toplam, dönem özetinden hesaplanır.
+    final energy = periodEnergyKwh(o.totalKm, o.avgKwhPer100Km);
+    final price = this.price;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -254,8 +271,23 @@ class _OverviewHeader extends StatelessWidget {
             ('Ort. hız', fmtSpeedOrDash(o.avgSpeedKmh), null),
             ('Ort. tüketim', fmtConsumptionOrDash(o.avgKwhPer100Km), null),
             ('Ekonomi puanı', fmtScoreOrDash(o.avgEconomyScore), null),
+            ('Toplam enerji', fmtKwhOrDash(energy), const Key('stat_energy')),
+            if (price != null) ...[
+              (
+                'Tahmini maliyet',
+                fmtCostOrDash(energy, price),
+                const Key('stat_cost'),
+              ),
+              (
+                '100 km maliyeti',
+                fmtCostOrDash(o.avgKwhPer100Km, price),
+                const Key('stat_cost_100km'),
+              ),
+            ],
           ],
         ),
+        gap12,
+        DriveCostNote(price: price),
         if (o.hasChart) ...[
           gap12,
           DriveKmChart(buckets: o.buckets, period: period),
@@ -302,9 +334,12 @@ class DriveKmChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          // Sığmazsa (dar ekran, büyük yazı) ikinci satıra geçer.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(child: Text('Kilometre dağılımı', style: t.rowTitle)),
+              Text('Kilometre dağılımı', style: t.rowTitle),
               Text(
                 'En yüksek: ${fmtBucketLabel(period, buckets[peak], peak)} · '
                 '${fmtKmOrDash(maxKm)}',
@@ -315,7 +350,8 @@ class DriveKmChart extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: _barMax + 22,
+            // Çubuk + boşluk + ölçeklenen etiket.
+            height: _barMax + 6 + MediaQuery.textScalerOf(context).scale(16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -402,9 +438,15 @@ class _StatGrid extends StatelessWidget {
 }
 
 class _JourneyCard extends StatelessWidget {
-  const _JourneyCard({super.key, required this.journey, required this.onTap});
+  const _JourneyCard({
+    super.key,
+    required this.journey,
+    required this.price,
+    required this.onTap,
+  });
 
   final DriveJourney journey;
+  final double? price;
   final VoidCallback onTap;
 
   @override
@@ -412,6 +454,7 @@ class _JourneyCard extends StatelessWidget {
     final t = context.tokens;
     final j = journey;
     final drives = j.driveCount ?? 0;
+    final cost = energyCost(j.energyKwh, price);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -453,6 +496,9 @@ class _JourneyCard extends StatelessWidget {
                       fmtMinutesOrDash(j.durationMin),
                       fmtSpeedOrDash(j.avgSpeedKmh),
                       fmtConsumptionOrDash(j.avgKwhPer100Km),
+                      // Bölünmez boşluk: tutar satır sonunda parçalanmasın.
+                      if (cost != null)
+                        '≈ ${fmtLira(cost)}'.replaceAll(' ', '\u00a0'),
                     ].join(' · '),
                     style: t.rowSub,
                   ),
@@ -570,14 +616,15 @@ class DriveDetailSheet extends ConsumerWidget {
   }
 }
 
-class _DetailBody extends StatelessWidget {
+class _DetailBody extends ConsumerWidget {
   const _DetailBody({required this.detail});
 
   final DriveDetail detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final d = detail;
+    final price = ref.watch(chargingPrefsProvider.select((p) => p.pricePerKwh));
     String temp() {
       if (d.outsideTempStartC == null && d.outsideTempEndC == null) return '—';
       final base =
@@ -606,9 +653,17 @@ class _DetailBody extends StatelessWidget {
             ('Ort. hız', fmtSpeedOrDash(d.avgSpeedKmh), null),
             ('Ort. tüketim', fmtConsumptionOrDash(d.avgKwhPer100Km), null),
             ('Enerji', fmtKwhOrDash(d.energyKwh), null),
+            if (price != null)
+              (
+                'Tahmini maliyet',
+                fmtCostOrDash(d.energyKwh, price),
+                const Key('detail_cost'),
+              ),
             ('Batarya', fmtSocRange(d.socStartPct, d.socEndPct), null),
           ],
         ),
+        gap12,
+        DriveCostNote(price: price),
         gap12,
         GroupedList(
           inset: 14,

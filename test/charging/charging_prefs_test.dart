@@ -16,13 +16,58 @@ void main() {
       expect(n.state.pricePerKwh, isNull);
     });
 
-    test('hedef yalnızca 80/90/100; kalıcı', () async {
+    test('hedef 50–100 arası her tam yüzde; sınır dışı yok sayılır', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final n = ChargingPrefsNotifier(prefs);
+      for (final v in [50, 95, 100]) {
+        await n.setTarget(v);
+        expect(n.state.targetPercent, v);
+        expect(ChargingPrefsNotifier(prefs).state.targetPercent, v);
+      }
+      await n.setTarget(95);
+      for (final v in [49, 101, 0, -5]) {
+        await n.setTarget(v);
+        expect(n.state.targetPercent, 95);
+      }
+    });
+
+    test('eski 80/90/100 değerleri korunur; bozuk saklı değer → 100', () async {
+      for (final (stored, expected) in [
+        (80, 80),
+        (90, 90),
+        (100, 100),
+        (95, 95),
+        (49, 100),
+        (101, 100),
+        (-1, 100),
+      ]) {
+        SharedPreferences.setMockInitialValues({
+          ChargePrefKeys.targetPercent: stored,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        expect(ChargingPrefsNotifier(prefs).state.targetPercent, expected);
+      }
+    });
+
+    test('yönelme eki her hedefte doğru', () {
+      expect([80, 90, 95, 96, 99, 100].map((v) => "$v'${fmtDative(v)}"), [
+        "80'e",
+        "90'a",
+        "95'e",
+        "96'ya",
+        "99'a",
+        "100'e",
+      ]);
+    });
+
+    test('hedef kalıcıdır', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final n = ChargingPrefsNotifier(prefs);
       await n.setTarget(80);
       expect(n.state.targetPercent, 80);
-      await n.setTarget(55); // geçersiz → yok sayılır
+      await n.setTarget(45); // geçersiz → yok sayılır
       expect(n.state.targetPercent, 80);
       expect(ChargingPrefsNotifier(prefs).state.targetPercent, 80);
     });

@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/cupertino.dart'
-    show CupertinoIcons, CupertinoSlidingSegmentedControl, CupertinoTextField;
+    show CupertinoIcons, CupertinoSlider, CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,12 +16,14 @@ import '../charging/charge_format.dart';
 import '../charging/charge_models.dart';
 import '../charging/charging_prefs.dart';
 import '../charging/charging_providers.dart';
+import '../charging/price_dialog.dart';
 import '../cloud/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/car_stage.dart';
 import '../widgets/charge_chart.dart';
 import '../widgets/charge_ring.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/glass_circle_button.dart';
 import '../widgets/glass_dialog.dart';
 import '../widgets/grouped_list.dart';
 import '../widgets/note_card.dart';
@@ -98,6 +100,23 @@ class ChargingScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
 
+            // --- Batarya sıcaklığı: şarj sürmese de görünür ---
+            if (s?.batteryTemperature case final temperature?) ...[
+              GroupedList(
+                inset: 14,
+                children: [
+                  ListRow(
+                    key: const Key('charge_battery_temp'),
+                    icon: CupertinoIcons.thermometer,
+                    iconColor: RowIconColors.climate,
+                    title: 'Batarya sıcaklığı',
+                    value: fmtUnit(temperature, digits: 1),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+
             // --- Oturum: yalnızca şarj sürerken / fiş takılıyken ---
             if ((snap?.phase ?? ChargePhase.none) != ChargePhase.none) ...[
               _StatsGrid(snap: snap),
@@ -127,7 +146,7 @@ class ChargingScreen extends ConsumerWidget {
                       ? 'Ekle'
                       : '${fmtDecimal(prefs.pricePerKwh!, digits: 2)} ₺/kWh',
                   chevron: true,
-                  onTap: () => _editPrice(context, ref, prefs.pricePerKwh),
+                  onTap: () => editElectricityPrice(context, ref),
                 ),
               ],
             ),
@@ -152,19 +171,6 @@ class ChargingScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _editPrice(
-    BuildContext context,
-    WidgetRef ref,
-    double? current,
-  ) async {
-    final result = await showGlassDialog<_PriceChoice>(
-      context,
-      builder: (_) => _PriceDialog(initial: current),
-    );
-    if (result == null) return;
-    await ref.read(chargingPrefsProvider.notifier).setPrice(result.value);
   }
 }
 
@@ -498,7 +504,8 @@ class _TargetPicker extends StatelessWidget {
         children: [
           CupertinoSlidingSegmentedControl<int>(
             key: const Key('charge_target_segment'),
-            groupValue: value,
+            // Özel değerde (ör. %95) hiçbir hazır seçenek işaretli değildir.
+            groupValue: kChargeTargets.contains(value) ? value : null,
             backgroundColor: t.fill,
             thumbColor: t.segmentThumb,
             children: {
@@ -512,14 +519,141 @@ class _TargetPicker extends StatelessWidget {
               if (v != null) onChanged(v);
             },
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          _CustomTargetButton(value: value, onChanged: onChanged),
+          const SizedBox(height: 8),
           Text(
-            'Yalnızca tahmin içindir; araçtaki şarj limitini değiştirmez.',
+            'Yalnızca bu uygulamanın tahmini ve bildirimi içindir; araçtaki '
+            'şarj limitini değiştirmez. Araçta ayarlı değerin aynısını seçin.',
             key: const Key('charge_target_note'),
             style: t.note,
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Seçili hedefi gösterir; dokununca tam yüzde ayarı açılır.
+class _CustomTargetButton extends StatelessWidget {
+  const _CustomTargetButton({required this.value, required this.onChanged});
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final custom = !kChargeTargets.contains(value);
+    return Semantics(
+      button: true,
+      selected: custom,
+      label: 'Hedef yüzde $value, başka bir değer seç',
+      excludeSemantics: true,
+      onTap: () => _open(context),
+      child: GestureDetector(
+        key: const Key('charge_target_custom'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _open(context),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: custom ? t.segmentThumb : t.fill,
+            borderRadius: BorderRadius.circular(10),
+            border: custom ? Border.all(color: t.blue) : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Text(
+              custom ? 'Özel hedef: %$value · Değiştir' : 'Başka bir değer seç',
+              textAlign: TextAlign.center,
+              style: t.segmentLabel,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final result = await showGlassDialog<int>(
+      context,
+      builder: (_) => _TargetDialog(initial: value),
+    );
+    if (result != null) onChanged(result);
+  }
+}
+
+class _TargetDialog extends StatefulWidget {
+  const _TargetDialog({required this.initial});
+
+  final int initial;
+
+  @override
+  State<_TargetDialog> createState() => _TargetDialogState();
+}
+
+class _TargetDialogState extends State<_TargetDialog> {
+  late int _value = widget.initial;
+
+  void _set(int v) =>
+      setState(() => _value = v.clamp(kMinChargeTarget, kMaxChargeTarget));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return GlassDialog(
+      title: 'Hedef şarj',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              GlassCircleButton(
+                key: const Key('charge_target_minus'),
+                icon: CupertinoIcons.minus,
+                semanticLabel: 'Hedefi bir azalt',
+                onPressed: () => _set(_value - 1),
+              ),
+              Text(
+                '%$_value',
+                key: const Key('charge_target_value'),
+                style: t.navTitle,
+              ),
+              GlassCircleButton(
+                key: const Key('charge_target_plus'),
+                icon: CupertinoIcons.plus,
+                semanticLabel: 'Hedefi bir artır',
+                onPressed: () => _set(_value + 1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: CupertinoSlider(
+              key: const Key('charge_target_slider'),
+              min: kMinChargeTarget.toDouble(),
+              max: kMaxChargeTarget.toDouble(),
+              divisions: kMaxChargeTarget - kMinChargeTarget,
+              value: _value.toDouble(),
+              onChanged: (v) => _set(v.round()),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        GlassDialogButton(
+          label: 'Vazgeç',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        GlassDialogButton(
+          key: const Key('charge_target_save'),
+          label: 'Kaydet',
+          primary: true,
+          onPressed: () => Navigator.of(context).pop(_value),
+        ),
+      ],
     );
   }
 }
@@ -608,109 +742,6 @@ class _History extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Elektrik fiyatı diyaloğu
-// ---------------------------------------------------------------------------
-
-class _PriceChoice {
-  const _PriceChoice(this.value);
-
-  /// null → fiyatı temizle.
-  final double? value;
-}
-
-class _PriceDialog extends StatefulWidget {
-  const _PriceDialog({this.initial});
-
-  final double? initial;
-
-  @override
-  State<_PriceDialog> createState() => _PriceDialogState();
-}
-
-class _PriceDialogState extends State<_PriceDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initial == null ? '' : fmtDecimal(widget.initial!, digits: 2),
-  );
-  bool _invalid = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final v = parsePrice(_controller.text);
-    if (v == null) {
-      setState(() => _invalid = true);
-      return;
-    }
-    Navigator.of(context).pop(_PriceChoice(v));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return GlassDialog(
-      title: 'Elektrik fiyatı',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Maliyet tahmini için 1 kWh fiyatını gir (₺/kWh).',
-            textAlign: TextAlign.center,
-            style: t.dialogMessage,
-          ),
-          const SizedBox(height: 12),
-          CupertinoTextField(
-            key: const Key('charge_price_field'),
-            controller: _controller,
-            autofocus: true,
-            placeholder: '₺/kWh',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textAlign: TextAlign.center,
-            style: t.body,
-            decoration: BoxDecoration(
-              color: t.fill,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            onSubmitted: (_) => _save(),
-          ),
-          if (_invalid)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Geçerli bir sayı gir (ör. 4,50).',
-                style: t.note.copyWith(color: t.red),
-              ),
-            ),
-        ],
-      ),
-      actions: [
-        GlassDialogButton(
-          label: 'Vazgeç',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        if (widget.initial != null)
-          GlassDialogButton(
-            label: 'Temizle',
-            destructive: true,
-            onPressed: () =>
-                Navigator.of(context).pop(const _PriceChoice(null)),
-          ),
-        GlassDialogButton(
-          key: const Key('charge_price_save'),
-          label: 'Kaydet',
-          primary: true,
-          onPressed: _save,
-        ),
-      ],
     );
   }
 }

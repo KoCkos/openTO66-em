@@ -330,7 +330,10 @@ abstract final class MonitorEngine {
     if (!prev.initialized) {
       final interruptionCount = run.isEmpty
           ? 0
-          : ChargeEstimator.interruptions(run.samples).length;
+          : ChargeEstimator.interruptions(
+              run.samples,
+              targetPercent: target,
+            ).length;
       final base = MonitorState(
         initialized: true,
         watermarkMs: watermark,
@@ -424,7 +427,10 @@ abstract final class MonitorEngine {
         );
         st = st.copyWith(targetFor: activeId);
       }
-      final count = ChargeEstimator.interruptions(run.samples).length;
+      final count = ChargeEstimator.interruptions(
+        run.samples,
+        targetPercent: target,
+      ).length;
       if (count >= interruptionThreshold && prev.interruptionsFor != activeId) {
         events.add(
           VehicleEvent(VehicleEventType.chargeInterruptions, count: count),

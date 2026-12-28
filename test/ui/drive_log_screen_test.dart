@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opento66/src/auth/auth_controller.dart';
 import 'package:opento66/src/auth/token_store.dart';
+import 'package:opento66/src/charging/charge_session_store.dart';
 import 'package:opento66/src/charging/charging_providers.dart';
 import 'package:opento66/src/cloud/api_client.dart';
 import 'package:opento66/src/cloud/cloud_providers.dart';
@@ -16,9 +17,12 @@ import 'package:opento66/src/cloud/drive_models.dart';
 import 'package:opento66/src/cloud/drive_service.dart';
 import 'package:opento66/src/cloud/vin_service.dart';
 import 'package:opento66/src/theme/app_theme.dart';
+import 'package:opento66/src/ui/appearance/appearance_providers.dart';
+import 'package:opento66/src/ui/drive_cost.dart';
 import 'package:opento66/src/ui/drive_log_screen.dart';
 import 'package:opento66/src/ui/ui_providers.dart';
 import 'package:opento66/src/widgets/glass_circle_button.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _vinA = 'TESTVIN0000000001';
 const _vinB = 'TESTVIN0000000002';
@@ -431,6 +435,94 @@ void main() {
       _expectNoSecrets(_allText(tester));
     },
   );
+
+  group('tahmini maliyet', () {
+    test('hesap: bilinmeyen, sıfır, negatif enerji ve dönem toplamı', () {
+      expect(energyCost(null, 4.5), isNull);
+      expect(energyCost(4, null), isNull);
+      expect(energyCost(0, 4.5), 0);
+      expect(energyCost(-0.4, 4.5), isNull);
+      expect(fmtCostOrDash(null, 4.5), '—');
+      expect(fmtCostOrDash(0, 4.5), '≈ 0,00 ₺');
+      expect(fmtCostOrDash(-0.4, 4.5), 'Geri kazanım');
+      expect(fmtCostOrDash(4, 3.625), '≈ 14,50 ₺');
+      expect(periodEnergyKwh(200, 15), 30);
+      expect(periodEnergyKwh(null, 15), isNull);
+      expect(periodEnergyKwh(200, null), isNull);
+    });
+
+    Future<void> pumpWithPrice(WidgetTester tester, double? price) async {
+      SharedPreferences.setMockInitialValues({
+        ChargePrefKeys.pricePerKwh: ?price,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        _app([
+          ..._ov(_FakeDrive(), _FakeNav()),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ]),
+      );
+      await _settle(tester);
+    }
+
+    String textOf(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(Key(key))).data!;
+
+    testWidgets('fiyat varsa: özet, liste ve detayda tutar', (tester) async {
+      _phone(tester);
+      await pumpWithPrice(tester, 4.5);
+      expect(textOf(tester, 'stat_energy'), '8,4 kWh'); // 51 km × 16,4
+      expect(textOf(tester, 'stat_cost'), '≈ 37,64 ₺');
+      expect(textOf(tester, 'stat_cost_100km'), '≈ 73,80 ₺');
+      expect(find.textContaining('≈\u00a018,90\u00a0₺'), findsNWidgets(2));
+      expect(find.byKey(const Key('drive_cost_note')), findsOneWidget);
+      expect(find.byKey(const Key('drive_price_hint')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('drive_item_0')));
+      await _settle(tester);
+      expect(textOf(tester, 'detail_cost'), '≈ 95,85 ₺');
+    });
+
+    testWidgets(
+      'fiyat yoksa tutar yok; ipucu diyaloğu açar ve ekran güncellenir',
+      (tester) async {
+        _phone(tester);
+        await pumpWithPrice(tester, null);
+        expect(textOf(tester, 'stat_energy'), '8,4 kWh');
+        expect(find.byKey(const Key('stat_cost')), findsNothing);
+        expect(find.textContaining('₺'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('drive_price_hint')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('charge_price_field')),
+          '4,50',
+        );
+        await tester.tap(find.byKey(const Key('charge_price_save')));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'stat_cost'), '≈ 37,64 ₺');
+        expect(find.byKey(const Key('drive_price_hint')), findsNothing);
+      },
+    );
+
+    for (final price in [null, 1000.0]) {
+      testWidgets('320 px, 1,3 yazı ölçeği: taşma yok (fiyat $price)', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpWithPrice(tester, price);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const ValueKey('drive_item_0')));
+        await _settle(tester);
+        expect(find.byKey(const Key('drive_detail_sheet')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('tek adımlı sürüşte zaman çizelgesi gizli', (tester) async {
     _phone(tester);

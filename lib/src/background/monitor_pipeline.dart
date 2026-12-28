@@ -62,8 +62,7 @@ class MonitorPipeline {
   }
 
   int _targetPercent() {
-    final t = _prefs.getInt(ChargePrefKeys.targetPercent);
-    return kChargeTargets.contains(t) ? t! : 100;
+    return sanitizeChargeTarget(_prefs.getInt(ChargePrefKeys.targetPercent));
   }
 
   /// Örnek depoya yazılmış OLMALIDIR ([samples] güncel listedir).
