@@ -25,6 +25,8 @@
     <!-- Şarj sırasında canlı takip ön plan servisi (dataSync, Android 14+). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- "Otomatik kilit": arka planda araç bağlantısı (WalkAwayService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <!-- WorkManager yeniden başlatma sonrası periyodik işi geri yükler. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Ön plan servisi (flutter_foreground_task allowWakeLock). -->
@@ -88,6 +90,13 @@
             </intent-filter>
         </activity>
 
+        <!-- "Otomatik kilit" açıkken araç bağlantısını arka planda tutar.
+             stopWithTask false: kaydırılıp kapatılınca durduğunu bildirir. -->
+        <service
+            android:name=".WalkAwayService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="false"/>
         <!-- Canlı şarj takibi: flutter_foreground_task servisi.
              UYARI: servis adı değiştirilmemeli. Android 15'te dataSync için
              24 saatte 6 saat sınırı vardır; dolunca servis durur, 15 dk'lık

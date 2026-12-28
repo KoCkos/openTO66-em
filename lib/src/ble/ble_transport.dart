@@ -77,6 +77,12 @@ abstract class BleTransport {
     Duration timeout = const Duration(seconds: 15),
   });
 
+  /// [deviceId] menzile girene kadar SÜRESİZ bekler ve bağlanır (Android
+  /// `autoConnect`, iOS'ta bekleyen bağlantı isteği). [disconnect] ya da yeni
+  /// bir [connect] beklemeyi iptal eder ve bu çağrı hata verir. Başarılı
+  /// beklemenin ardından aynı cihaza [connect] kurulu bağlantıyı kullanır.
+  Future<void> waitFor(String deviceId);
+
   /// Bağlantı durumu değişimleri (yayın akışı).
   ///
   /// Kopmanın nedeni biliniyorsa önce hata olarak gelir
@@ -98,6 +104,9 @@ abstract class BleTransport {
   /// [bytes]'ı "Write Request" (cevaplı yazma) ile yazar; cevap gelince
   /// tamamlanır. Başarısızlıkta [BleTransportException]; yeniden deneme YOK.
   Future<void> writeRequest(SmartAccessChar characteristic, Uint8List bytes);
+
+  /// Bağlı cihazın o anki sinyal gücü (dBm).
+  Future<int> readRssi();
 
   /// Bağlantıyı keser (idempotent).
   Future<void> disconnect();

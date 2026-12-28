@@ -164,9 +164,10 @@ void main() {
       expect(on(), isTrue);
     });
 
-    testWidgets('"Yakınken bağlan" dışında özellik anahtarı, deneysel bölüm '
+    testWidgets('bağlantı ayarı dışında özellik anahtarı, deneysel bölüm '
         'yok', (tester) async {
       await pumpSettings(tester);
+      // "Yakınken bağlan"; "Otomatik kilit" ayrı ekrandadır.
       expect(find.byType(CupertinoSwitch), findsOneWidget);
       expect(find.byType(Switch), findsNothing);
       expect(find.textContaining('Deneysel'), findsNothing);

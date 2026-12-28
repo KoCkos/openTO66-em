@@ -155,6 +155,76 @@ Uygulama açık cam, kapı ve bagajı bu baytlardan gösterir ve bildirir. Cam y
 
 Diğer değerlerin anlamı bilinmiyor; önemli bir kararı bunlara bağlamayın. Komuttan sonra kilit yaklaşık 1,5 saniyede, bagajın kapanması 6 saniyede bu mesajda görünür.
 
+<a id="uzaklaşınca-kilitle"></a>
+
+## Otomatik kilit
+
+Ayarlar > "Otomatik kilit". İki ayrı anahtar vardır, ikisi de varsayılan olarak kapalıdır: **Uzaklaşınca kilitle** ve **Yaklaşınca aç**. **Gerçek araçta denenmedi;** eşikler ve süreler tahmindir. Kararlar [walk_away_detector.dart](../lib/src/ble/walk_away_detector.dart) ve [approach_detector.dart](../lib/src/ble/approach_detector.dart) içindedir.
+
+### Uzaklaşınca kilitle
+
+Araç açık görünürken telefon saniyede bir sinyal gücünü okur ve son beş değerin ortancasına bakar:
+
+- Önce telefonun yakında olduğu görülür; uzaktan açılan araç hemen kilitlenmez.
+- Sinyal art arda üç ölçümde uzak eşiğinin altında ve yakındaki değerden en az 12 dB düşükse kilitleme komutu **bir kez** gönderilir (eşiği geçtikten sonra yaklaşık 3–5 sn). Düşüş 15 dB'yi geçmiş ve sürüyorsa iki ölçüm yeter.
+- Kapı ya da bagaj açık görünüyorsa komut gönderilmez, bir kez uyarılır. 2 dakika içinde kapanırsa ve telefon hâlâ uzaktaysa o zaman bir kez kilitlenir.
+- Komut gitmeden bağlantı zayıflarken koparsa 3 dakika boyunca yeniden aranır. Bulunursa ve araç hâlâ açık, kapılar kapalı, telefon yakın değilse kilit bir kez gönderilir; bulunamazsa uyarılır.
+- Komuttan sonra 5 saniye içinde araç kilitli görünmezse ya da komut gönderilemezse bildirimle uyarılır.
+
+### Yaklaşınca aç
+
+Kilit açma komutu yalnızca şunların **hepsi** birlikteyken, **bir kez** gider:
+
+1. İmzası doğrulanmış ve en çok 5 saniyelik araç durumu "kilitli" diyor.
+2. Araç son kilitlendiğinden ya da kullanıldığından beri uzaklaşıldığı görülmüş: bağlantı sürerken üç ölçüm uzak eşiğinin altında; ya da bağlantı zayıflarken (veya uzaklaşınca kilitlemeden sonra) kopmuş ve en az 60 saniye dönmemiş. Güçlü sinyalde kopma sayılmaz. Uygulama yeniden başlayınca kanıt yoktur. Bağlantıyı uygulama bıraktıysa, araç en az 2 dakika beklenip görülmemiş olması da sayılır; o durumda sinyalin ayrıca yükselmesi aranır.
+3. Ortanca sinyal art arda iki ölçümde yakın eşiğinde ve uzaktaki en düşük değerden en az 10 dB yüksek (60 saniyelik kopmadan sonraki yeni bağlantıda yükseliş aranmaz).
+4. Başka bir komut yürümüyor, son otomatik açmadan en az 2 dakika geçmiş, kanıttan sonra elle komut verilmemiş, araç kilitleneli en az 20 saniye olmuş.
+5. Telefon kilitli değil ya da "Telefon kilitliyken de aç" seçili. Kilit durumu öğrenilemezse kilitli sayılır.
+
+Bu yüzden aracın yanında kilitlemek, gerçekten uzaklaşıp dönmeden kilidi açtırmaz.
+
+"Kapı açılmazsa yeniden kilitle" (varsayılan açık): otomatik açmadan sonra 60 saniye içinde hiçbir kapı açılmaz ve araç hâlâ açık görünürse bir kez kilitlenir. Bağlantı bu sırada koparsa aracın açık kalmış olabileceği bildirilir. Üst üste iki otomatik açmada kapı hiç açılmazsa yaklaşınca açma, uygulama açılana ya da kullanıcı kendi komutunu verene kadar duraklar; araç eve yakınken gece boyunca açılıp kilitlenmesin.
+
+### Eşikler
+
+| Seçim | Yakın (açma) | Uzak |
+|---|---|---|
+| Yakın | −64 | −76 |
+| Orta | −70 | −82 |
+| Uzak | −76 | −88 |
+
+Ayarsız durumda uzaklaşınca kilitlemenin kurulduğu yakınlık −72'dir. **Mesafeyi ayarla** kendi telefonunuzla iki ölçüm alır (aracın yanında ve 10–15 adım uzakta). Aradaki fark en az 14 dB olmalıdır; yakın eşiği = yanında − fark/3, uzak eşiği = uzakta + fark/4, aralarında en az 8 dB kalır. Ölçüm sürerken hiçbir otomatik komut gönderilmez.
+
+### Arka planda bekleme
+
+"Yaklaşınca aç" açıkken araç menzilden çıkınca telefon süresiz bir bağlantı isteğiyle bekler (Android `autoConnect`, iOS bekleyen bağlantı). Bu yalnız daha önce bağlanılan araç için yapılır; eşleştirme ya da anahtar kurulumu başlatmaz. Kilitli araca 90 saniye bağlı kalınır ve yaklaşılmıyorsa, aracı uyanık tutmamak için bağlantı bırakılır; 2 dakika, sonraki seferlerde 5 dakika sonra yeniden beklenir. Uygulamayı açmak, telefonun kilidini açmak ya da aracın gerçekten menzilden çıkması bu araları sıfırlar.
+
+### Sınırlar ve riskler
+
+- Sinyal mesafeyi kesin göstermez. Cep, çanta, vücut, duvar ve telefon modeli sonucu değiştirir.
+- Hırsızlar özel cihazlarla sinyali uzaktan taşıyabilir. Telefonunuzu tutan kişi aracı açabilir. Araç eve yakın park edilmişse istemeden açılabilir. Pil tüketimi artar.
+- Araç uykudayken Bluetooth'ta görünüp görünmediği bilinmiyor. Görünmüyorsa açılma ancak araç uyanınca olur.
+- Bağlantı bırakıldıktan sonra dönerseniz açılma **birkaç dakika** gecikebilir; ekran kapalıyken Android zamanlayıcıları daha da geciktirebilir. Aracın yanında 90 saniyeden uzun kalıp sonra uzaklaşırsanız uzaklaşma görülmeyebilir ve kilit kendiliğinden açılmaz.
+- Yeniden kilitleme kapı bilgisine dayanır; kapı alanlarının anlamı doğrulanmadı.
+- Uygulama son uygulamalardan kaydırılıp kapatılırsa çalışmaz; Android'de "Otomatik kilit durdu, uygulamayı açın" bildirimi çıkar. Telefon yeniden başlayınca uygulamayı açmanız gerekir.
+- Android'de "Otomatik kilit" bildirimi görünür; bağlantıyı ve beklemeyi bir ön plan servisi tutar. "Durdur" uygulama yeniden açılana kadar durdurur. Pil ayarı "Kısıtlanmamış" değilse telefon servisi durdurabilir.
+- iPhone arka planda zamanlayıcıları durdurur; bırakma ve yeniden bekleme gecikebilir. Swift tarafı derlenip denenmedi.
+
+### Gerçek araçta deneme
+
+Aracı görebildiğiniz bir yerde, yanınızda anahtarla deneyin.
+
+1. Uygulamayı açın, araca bir kez bağlanın, bildirim iznini verin ve telefonda pil kullanımını "Kısıtlanmamış" yapın.
+2. Ayarlar > Otomatik kilit > "Mesafeyi ayarla": iki adımı telefonu cebinize koyarak yapın.
+3. Yalnız "Uzaklaşınca kilitle"yi açın. Aracın kilidini açın, 10 saniye yanında durun, sonra uzaklaşın. Kaç adımda ve kaç saniyede kilitlendiğini not edin.
+4. "Yaklaşınca aç"ı açın; önce "Yalnızca telefonun kilidi açıkken" seçin. Aracın yanında uygulamadan kilitleyin ve 1 dakika bekleyin: açılmamalı.
+5. İyice uzaklaşın (en az 1 dakika), telefonun kilidini açıp geri dönün: açılmalı.
+6. Kapıyı açmadan 70 saniye bekleyin: yeniden kilitlenmeli ve bildirim gelmeli.
+7. "Telefon kilitliyken de aç"ı açın, telefon cebinizde ve ekran kapalıyken 5. adımı yineleyin.
+8. 15 dakika ve birkaç saat uzak kalıp dönün; açılma gecikmesini not edin.
+9. Aracın yakınında (evde) telefonu bırakıp aracın istemeden açılıp açılmadığına bakın.
+10. Ayarlar > Teşhis günlüğünü açın, `OTOMATİK` satırlarına bakın: karar nedeni, ortancalar, eşikler (ayarlı/hazır), uzaklaşmadan bu yana süre ve "kilitlenmeden … sn sonra" ilk temas süresi. Aracın uykudayken görünüp görünmediği bu sürelerden anlaşılır.
+
 ## Örnek baytlar
 
 Kendi kodunuzu bu değerlerle sınayabilirsiniz. Hepsi uydurmadır ve [doc_examples_test.dart](../test/docs/doc_examples_test.dart) tarafından uygulamanın kodundan doğrulanır.

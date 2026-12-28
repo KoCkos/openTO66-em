@@ -25,6 +25,7 @@ import 'appearance/appearance_providers.dart';
 import 'appearance/car_catalog.dart';
 import 'auto_connect_host.dart';
 import 'sign_out.dart';
+import 'walk_away_settings.dart';
 import 'ui_utils.dart';
 
 /// "Widget'lar" bilgi satırı: nasıl eklenir + tazelik notu.
@@ -155,6 +156,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               onTap: ref.read(autoConnectProvider.notifier).toggle,
             ),
+            const WalkAwayRow(),
           ],
         ),
 

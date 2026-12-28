@@ -98,8 +98,23 @@ class FakeSmartAccess implements SmartAccessController {
     return CommandResult(command: command, completedAt: DateTime(2026));
   }
 
+  /// [emit] ile birlikte: bağlantı kendiliğinden koptu.
+  @override
+  bool linkWasLost = false;
+
+  /// Okunacak sinyal gücü.
+  int signal = -50;
+  int signalReads = 0;
+
+  @override
+  Future<int> readSignal() async {
+    signalReads++;
+    return signal;
+  }
+
   @override
   Future<void> disconnect() async {
+    linkWasLost = false;
     if (current != SmartAccessState.idle) emit(SmartAccessState.disconnected);
   }
 

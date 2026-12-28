@@ -283,6 +283,13 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
 
   final Stopwatch _elapsed = Stopwatch();
 
+  /// Süren süresiz bekleme (otomatik kilit); iptalde kullanılan taşıma.
+  BleTransport? _waiting;
+  int _waitEpoch = 0;
+
+  /// Araç menzile girene kadar beklemede mi?
+  bool get waiting => _waiting != null;
+
   /// Bu denemede araca ulaşılana kadar geçen süre; ulaşılmadıysa `null`.
   Duration? _reachedAfter;
 
@@ -376,6 +383,87 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
     await _start();
   }
 
+  /// Otomatik kilit: bu telefonun daha önce bağlandığı araç menzile girene
+  /// kadar bekler, sonra olağan el sıkışmayı yapar. Eşleştirme ya da anahtar
+  /// kurulumu başlatmaz, komut göndermez. Kullanıcı bağlantıyı kestiyse
+  /// uygulama yeniden açılana kadar beklemez.
+  Future<bool> waitForCar() async {
+    // Başka bir yolun kurmakta olduğu bağlantıya da dokunulmaz.
+    bool idle() =>
+        mounted &&
+        !_autoPaused &&
+        _running == null &&
+        switch (_ref.read(smartAccessControllerProvider).state) {
+          SmartAccessState.idle ||
+          SmartAccessState.disconnected ||
+          SmartAccessState.failed => true,
+          _ => false,
+        };
+    if (_waiting != null || !idle()) return false;
+    final transport = _ref.read(bleTransportProvider);
+    final epoch = ++_waitEpoch;
+    _waiting = transport;
+    bool current() => mounted && epoch == _waitEpoch;
+    try {
+      final car = await _knownCar();
+      final name = car?.name;
+      final deviceId = car?.deviceId;
+      if (car == null || name == null || deviceId == null) return false;
+      if (!current() || !idle()) return false;
+      if (await _ref.read(bleBondedProvider)(name) == false) return false;
+      await _ref.read(appCertificateProvider)?.call();
+      if (!current() || !idle()) return false;
+      await transport.waitFor(deviceId);
+      if (!current()) return false;
+      if (!idle()) return false;
+      _waiting = null;
+      _quiet = true;
+      _running = _connectWaited(car).whenComplete(() {
+        _running = null;
+        _quiet = false;
+      });
+      return await _running!;
+    } catch (_) {
+      return false;
+    } finally {
+      if (epoch == _waitEpoch) _waiting = null;
+    }
+  }
+
+  /// Bu telefonun seçili araca daha önce bağlandığı biliniyor mu?
+  Future<bool> hasKnownCar() async => (await _knownCar())?.name != null;
+
+  /// Beklemeyi hemen bitirir.
+  Future<void> cancelWait() async {
+    _waitEpoch++;
+    final transport = _waiting;
+    _waiting = null;
+    if (transport != null) await _quietly(transport.disconnect);
+  }
+
+  Future<bool> _connectWaited(PairedCar car) async {
+    final controller = _ref.read(smartAccessControllerProvider);
+    final transport = _ref.read(bleTransportProvider);
+    final epoch = ++_epoch;
+    _reachedAfter = null;
+    _elapsed
+      ..reset()
+      ..start();
+    _phase = VehicleLinkPhase.connecting;
+    try {
+      await controller.connectWithRetry(deviceId: car.deviceId, maxAttempts: 1);
+      _check(epoch);
+      _finish(timed: false);
+      return true;
+    } catch (_) {
+      if (mounted && epoch == _epoch) {
+        await _quietly(transport.disconnect);
+        if (mounted && state.busy) state = const VehicleLinkState();
+      }
+      return false;
+    }
+  }
+
   /// Uygulama yeniden açıldı: kendiliğinden bağlanma yeniden serbest.
   void allowQuiet() => _autoPaused = false;
 
@@ -401,6 +489,8 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
       return true;
     }
     final epoch = ++_epoch;
+    // Bekleyen bağlantı isteği aramayı ve yeni bağlantıyı engellemesin.
+    if (_waiting != null) await cancelWait();
     final transport = _ref.read(bleTransportProvider);
     final timings = _ref.read(vehicleLinkTimingsProvider);
     final isBonded = _ref.read(bleBondedProvider);
@@ -751,6 +841,7 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
     _cancels++;
     _autoPaused = true;
     _stopSearch?.call();
+    if (_waiting != null) await cancelWait();
     final running = _running;
     state = const VehicleLinkState();
     await _quietly(_ref.read(smartAccessControllerProvider).disconnect);
@@ -792,6 +883,7 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
     _stopSearch?.call();
     _codeTimer?.cancel();
     _sub?.cancel();
+    unawaited(cancelWait());
     super.dispose();
   }
 }

@@ -71,8 +71,12 @@ void main() {
           path.startsWith('lib/src/climate/') ||
           path.startsWith('lib/src/cloud/') ||
           path == 'lib/src/ui/climate_control.dart';
+      // Siri isteği ve kullanıcının açtığı otomatik kilit.
+      final asked =
+          path == 'lib/src/siri/siri_actions.dart' ||
+          path == 'lib/src/ui/walk_away.dart';
       if (src.contains('.sendCommand(')) {
-        expect(ble || climate, isTrue, reason: path);
+        expect(ble || climate || asked, isTrue, reason: path);
       }
       if (ble) {
         expect(src.contains('ClimateService'), isFalse, reason: path);
@@ -154,13 +158,15 @@ void main() {
     expect(n.contains('requestAlertPermission: false'), isTrue);
     expect(n.contains('requestSoundPermission: false'), isTrue);
     expect(n.contains('requestBadgePermission: false'), isTrue);
-    // requestPermission() yalnızca NotificationSetup.enable() içinden çağrılır.
+    // requestPermission() yalnızca kullanıcının açtığı ayarlardan çağrılır:
+    // NotificationSetup.enable() ve "Uzaklaşınca kilitle" anahtarı.
     for (final f in [...dartFiles('lib')]) {
       if (f.path.endsWith('notifier.dart')) continue;
       final src = f.readAsStringSync();
       if (src.contains('.requestPermission(')) {
         expect(
-          f.path.endsWith('notification_providers.dart'),
+          f.path.endsWith('notification_providers.dart') ||
+              f.path.endsWith('walk_away_settings.dart'),
           isTrue,
           reason: f.path,
         );

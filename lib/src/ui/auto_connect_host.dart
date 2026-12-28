@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'appearance/appearance_providers.dart';
 import 'vehicle_link.dart';
+import 'walk_away.dart';
 
 /// Ayarlar > "Yakınken bağlan".
 final autoConnectProvider = StateNotifierProvider<AutoConnectSetting, bool>(
@@ -84,7 +85,11 @@ class _AutoConnectHostState extends ConsumerState<AutoConnectHost> {
         _link.onAppInactive();
       case AppLifecycleState.paused:
         _foreground = false;
-        if (ref.read(autoConnectProvider)) unawaited(_link.release());
+        // Otomatik kilit bağlantıyı tutuyorsa bırakılmaz.
+        final keep = ref.read(linkOwnerProvider)();
+        if (ref.read(autoConnectProvider) && !keep) {
+          unawaited(_link.release());
+        }
       case AppLifecycleState.hidden || AppLifecycleState.detached:
         _foreground = false;
     }

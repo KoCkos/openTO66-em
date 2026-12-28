@@ -115,6 +115,7 @@ void main() {
       _bigScreen(tester);
       await tester.pumpWidget(_app(const SettingsScreen()));
 
+      // Otomatik kilit kendi ekranındadır.
       expect(find.byType(CupertinoSwitch), findsOneWidget);
       expect(find.byType(Switch), findsNothing);
     });

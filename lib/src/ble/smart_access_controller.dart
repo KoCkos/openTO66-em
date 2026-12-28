@@ -268,6 +268,11 @@ class SmartAccessController {
   StreamSubscription<Uint8List>? _statusSub;
   StreamSubscription<BleLinkState>? _linkSub;
 
+  /// Bağlantının kurulduğu an ve son okunan sinyal (yalnız teşhis için).
+  DateTime? _linkedAt;
+  int? _lastSignal;
+  bool _linkLost = false;
+
   /// Taşımanın bildirdiği kopma nedeni; bilinmiyorsa `null`.
   Object? _linkFailure;
 
@@ -303,6 +308,12 @@ class SmartAccessController {
 
   SmartAccessState get state => _state;
   Stream<SmartAccessState> get stateStream => _stateCtrl.stream;
+
+  /// Son kopma bizim kapatmamız değil, bağlantının kendiliğinden gitmesi mi?
+  bool get linkWasLost => _linkLost;
+
+  /// Bağlı aracın sinyal gücünü okur; kopma kaydında son değer yazılır.
+  Future<int> readSignal() async => _lastSignal = await transport.readRssi();
 
   /// Yalnızca imzası+sayacı doğrulanmış durumlar.
   Stream<VerifiedCarStatus> get statusStream => _statusCtrl.stream;
@@ -365,6 +376,9 @@ class SmartAccessController {
 
       _setState(SmartAccessState.connecting);
       await transport.connect(id, timeout: linkTimeout ?? _timeouts.connect);
+      _linkedAt = _clock();
+      _lastSignal = null;
+      _linkLost = false;
       _linkSub = transport.linkState.listen(
         _onLinkState,
         onError: _onLinkError,
@@ -1248,6 +1262,14 @@ class SmartAccessController {
     _emit(
       SmartAccessEventType.warning,
       'Bağlantı koptu. Otomatik yeniden bağlanma YOK.',
+    );
+    _linkLost = true;
+    final since = _linkedAt;
+    DiagLog.instance.add(
+      'BLE',
+      'bağlantı koptu: '
+          '${since == null ? '?' : _clock().difference(since).inSeconds} sn sürdü, '
+          'son sinyal ${_lastSignal ?? 'bilinmiyor'}',
     );
     _failWaiters(const CommandFailedException('Bağlantı koptu.'));
     _failHandshake(

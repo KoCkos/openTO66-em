@@ -1,5 +1,6 @@
 package dev.opento66.app
 
+import android.app.KeyguardManager
 import android.content.ContentValues
 import android.content.Intent
 import android.os.Build
@@ -29,6 +30,19 @@ class MainActivity : FlutterActivity() {
             captureShare(intent)
         }
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onDestroy() {
+        // Etkinlik kapanınca Dart tarafı da gider; servis tek başına kalmaz.
+        // Servis çalışıyorduysa durduğu bildirimle söylenir.
+        WalkAwayService.onStopRequested = null
+        WalkAwayService.onUserPresent = null
+        if (isChangingConfigurations) {
+            WalkAwayService.stop(applicationContext)
+        } else {
+            WalkAwayService.engineGone(applicationContext)
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -67,6 +81,28 @@ class MainActivity : FlutterActivity() {
             }
         }
         shareChannel = share
+
+        // "Otomatik kilit" ön plan servisi ve telefon kilidi sorgusu.
+        val walkAway = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.opento66/walk_away")
+        walkAway.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> result.success(WalkAwayService.start(applicationContext))
+                "update" -> {
+                    (call.arguments as? String)?.let { WalkAwayService.update(applicationContext, it) }
+                    result.success(null)
+                }
+                "isDeviceLocked" -> result.success(
+                    getSystemService(KeyguardManager::class.java)?.isDeviceLocked ?: true,
+                )
+                "stop" -> {
+                    WalkAwayService.stop(applicationContext)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        WalkAwayService.onStopRequested = { walkAway.invokeMethod("stopped", null) }
+        WalkAwayService.onUserPresent = { walkAway.invokeMethod("userPresent", null) }
 
         val finder = PlaceFinder(applicationContext)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.opento66/places")

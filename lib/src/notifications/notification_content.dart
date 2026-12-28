@@ -92,6 +92,9 @@ class NotificationContent {
   );
 }
 
+/// "Uzaklaşınca kilitle" sonucunun kimliği; yenisi eskisinin yerine geçer.
+const int kWalkAwayNotificationId = 1100;
+
 /// Canlı şarj bildiriminin kimliği (ön plan servisi ile aynı).
 const int kLiveNotificationId = 256;
 

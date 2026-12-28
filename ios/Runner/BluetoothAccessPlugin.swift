@@ -8,6 +8,8 @@ import UIKit
 /// `request` yanıtları: `granted`, `denied`, `off`, `unsupported`. İzin daha önce
 /// sorulmadıysa sistem penceresi açılır ve kullanıcı seçene kadar beklenir.
 ///
+/// `deviceLocked`: telefon kilitliyse `true`.
+///
 /// `connected` (argüman: servis UUID'si): o servisi sunan, telefona bağlı
 /// cihazlar; `{id, name}` listesi. Bağlı cihaz reklam yapmadığı için taramada
 /// görünmez.
@@ -23,6 +25,9 @@ final class BluetoothAccessPlugin: NSObject, CBCentralManagerDelegate {
       name: "dev.opento66/bluetooth", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
       switch call.method {
+      case "deviceLocked":
+        // Korumalı veri yalnız telefonun kilidi açıkken erişilebilir.
+        result(!UIApplication.shared.isProtectedDataAvailable)
       case "request":
         shared.request(result)
       case "connected":

@@ -27,6 +27,7 @@ import 'src/ui/climate_host.dart';
 import 'src/ui/monitor_lifecycle_host.dart';
 import 'src/ui/offline_access.dart';
 import 'src/ui/ui_providers.dart';
+import 'src/ui/walk_away.dart';
 import 'src/ui/watch_sync.dart';
 import 'src/watch/watch_wake.dart';
 
@@ -168,7 +169,9 @@ class _OpenTo66AppState extends ConsumerState<OpenTo66App> {
       routerConfig: router,
       builder: (context, child) => MonitorLifecycleHost(
         child: ClimateHost(
-          child: WatchLifecycleHost(child: child ?? const SizedBox.shrink()),
+          child: WalkAwayHost(
+            child: WatchLifecycleHost(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

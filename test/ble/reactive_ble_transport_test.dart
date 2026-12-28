@@ -17,6 +17,12 @@ class _FakeBle implements FlutterReactiveBle {
   Stream<ConnectionStateUpdate>? updates;
 
   List<DiscoveredDevice> found = [];
+  int connects = 0;
+  Duration? askedTimeout;
+  final radio = StreamController<BleStatus>.broadcast();
+
+  @override
+  Stream<BleStatus> get statusStream => radio.stream;
 
   @override
   Stream<DiscoveredDevice> scanForDevices({
@@ -32,6 +38,8 @@ class _FakeBle implements FlutterReactiveBle {
     Duration? connectionTimeout,
   }) {
     requested = servicesWithCharacteristicsToDiscover;
+    connects++;
+    askedTimeout = connectionTimeout;
     if (updates case final u?) return u;
     return Stream.value(
       ConnectionStateUpdate(
@@ -191,4 +199,48 @@ void main() {
       expect(ble.fullDiscoveries, full);
     });
   }
+
+  group('süresiz bekleme', () {
+    late _FakeBle ble;
+    late StreamController<ConnectionStateUpdate> updates;
+    late ReactiveBleTransport transport;
+
+    setUp(() {
+      ble = _FakeBle();
+      updates = StreamController<ConnectionStateUpdate>.broadcast();
+      ble.updates = updates.stream;
+      transport = ReactiveBleTransport(injected: ble);
+    });
+
+    test(
+      'süre sınırı vermez; sonraki connect kurulu bağlantıyı kullanır',
+      () async {
+        final waiting = transport.waitFor('AA');
+        await pumpEventQueue();
+        expect(ble.askedTimeout, isNull);
+        updates.add(_up);
+        await waiting;
+        await transport.connect('AA');
+        expect(ble.connects, 1);
+      },
+    );
+
+    test(
+      'disconnect ve Bluetooth kapanması beklemeyi hatayla bitirir',
+      () async {
+        for (final cancel in <void Function()>[
+          () => transport.disconnect(),
+          () => ble.radio.add(BleStatus.poweredOff),
+        ]) {
+          final waiting = expectLater(
+            transport.waitFor('AA'),
+            throwsA(isA<BleTransportException>()),
+          );
+          await pumpEventQueue();
+          cancel();
+          await waiting;
+        }
+      },
+    );
+  });
 }

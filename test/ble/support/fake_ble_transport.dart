@@ -74,6 +74,19 @@ class FakeBleTransport implements BleTransport {
     _link.add(BleLinkState.connected);
   }
 
+  /// [waitFor] bu tamamlanana kadar bekler; [disconnect] hatayla bitirir.
+  Completer<void>? waitGate;
+  int waitCalls = 0;
+  final waitedFor = <String>[];
+
+  @override
+  Future<void> waitFor(String deviceId) async {
+    waitCalls++;
+    waitedFor.add(deviceId);
+    final gate = waitGate ??= Completer<void>();
+    await gate.future;
+  }
+
   @override
   Stream<BleLinkState> get linkState => _link.stream;
 
@@ -100,9 +113,24 @@ class FakeBleTransport implements BleTransport {
     }
   }
 
+  /// Sıradaki sinyal gücü okumalarının döndüreceği değer.
+  int rssi = -50;
+  int rssiReads = 0;
+
+  @override
+  Future<int> readRssi() async {
+    rssiReads++;
+    return rssi;
+  }
+
   @override
   Future<void> disconnect() async {
     disconnectCalls++;
+    final waiting = waitGate;
+    waitGate = null;
+    if (waiting != null && !waiting.isCompleted) {
+      waiting.completeError(const BleTransportException('sahte iptal'));
+    }
     _link.add(BleLinkState.disconnected);
   }
 

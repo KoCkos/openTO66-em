@@ -215,6 +215,22 @@ void main() {
       expect(h.controller.state, SmartAccessState.failed);
     });
 
+    test('kopma süresi ve son sinyal günlüğe yazılır', () async {
+      h = Harness();
+      await h.bringReady();
+      h.fake.rssi = -78;
+      await h.controller.readSignal();
+      h.fake.simulateLinkLoss();
+      await settle();
+      expect(h.controller.linkWasLost, isTrue);
+      expect(
+        DiagLog.instance.lines,
+        contains(
+          matches(r'\[BLE\] bağlantı koptu: \d+ sn sürdü, son sinyal -78'),
+        ),
+      );
+    });
+
     test(
       'bağlantı kopması: durum disconnected, otomatik yeniden bağlanma YOK',
       () async {

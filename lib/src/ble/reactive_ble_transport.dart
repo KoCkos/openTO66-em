@@ -49,6 +49,15 @@ class ReactiveBleTransport implements BleTransport {
   StreamSubscription<ConnectionStateUpdate>? _connection;
   String? _deviceId;
 
+  /// Süren bağlantı denemesi; kapatılınca hatayla biter.
+  Completer<void>? _pending;
+
+  /// Bağlantı kurulu mu? [waitFor] sonrası [connect] bunu kullanır.
+  bool _up = false;
+
+  /// Her kapatmada artar: eski deneme yenisinin bağlantısını kapatmaz.
+  int _generation = 0;
+
   @override
   Stream<BleLinkState> get linkState => _link.stream;
 
@@ -84,8 +93,31 @@ class ReactiveBleTransport implements BleTransport {
     String deviceId, {
     Duration timeout = const Duration(seconds: 15),
   }) async {
+    if (_up && _deviceId == deviceId) return;
+    await _open(deviceId, timeout);
+  }
+
+  @override
+  Future<void> waitFor(String deviceId) async {
+    if (_up && _deviceId == deviceId) return;
+    // Bluetooth kapanırsa bekleme biter; çağıran sonra yeniden kurar.
+    final radio = _ble.statusStream.listen((status) {
+      if (status == BleStatus.poweredOff) unawaited(_closeConnection());
+    });
+    try {
+      await _open(deviceId, null);
+    } finally {
+      await radio.cancel();
+    }
+  }
+
+  /// [timeout] `null` ise süre sınırı yoktur.
+  Future<void> _open(String deviceId, Duration? timeout) async {
     await _closeConnection();
+    final generation = _generation;
     final connected = Completer<void>();
+    connected.future.ignore();
+    _pending = connected;
     _deviceId = deviceId;
     _link.add(BleLinkState.connecting);
 
@@ -112,11 +144,13 @@ class ReactiveBleTransport implements BleTransport {
               case DeviceConnectionState.connecting:
                 _link.add(BleLinkState.connecting);
               case DeviceConnectionState.connected:
+                _up = true;
                 _link.add(BleLinkState.connected);
                 if (!connected.isCompleted) connected.complete();
               case DeviceConnectionState.disconnecting:
                 break;
               case DeviceConnectionState.disconnected:
+                _up = false;
                 final lost = _peerRemovedPairing.hasMatch(
                   update.failure?.message ?? '',
                 );
@@ -132,6 +166,7 @@ class ReactiveBleTransport implements BleTransport {
             }
           },
           onError: (Object e) {
+            _up = false;
             _logGatt('bağlantı akışı', e);
             _link.add(BleLinkState.disconnected);
             if (!connected.isCompleted) {
@@ -143,13 +178,15 @@ class ReactiveBleTransport implements BleTransport {
         );
 
     try {
-      await connected.future.timeout(
-        timeout + const Duration(seconds: 2),
-        onTimeout: () =>
-            throw const BleTransportException('Bağlantı zaman aşımı.'),
-      );
+      await (timeout == null
+          ? connected.future
+          : connected.future.timeout(
+              timeout + const Duration(seconds: 2),
+              onTimeout: () =>
+                  throw const BleTransportException('Bağlantı zaman aşımı.'),
+            ));
     } catch (_) {
-      await _closeConnection();
+      if (generation == _generation) await _closeConnection();
       rethrow;
     }
     // Resmî HCI kaydında bağlantı sırasında kısa bağlantı aralığı istendiği
@@ -233,6 +270,17 @@ class ReactiveBleTransport implements BleTransport {
   }
 
   @override
+  Future<int> readRssi() async {
+    final id = _requireDevice();
+    try {
+      return await _ble.readRssi(id);
+    } catch (_) {
+      // Örnekleme sık yapılır; her hata günlüğe yazılmaz.
+      throw const BleTransportException('Sinyal gücü okunamadı.');
+    }
+  }
+
+  @override
   Future<void> disconnect() => _closeConnection();
 
   // -- yardımcılar -----------------------------------------------------------
@@ -269,6 +317,15 @@ class ReactiveBleTransport implements BleTransport {
   }
 
   Future<void> _closeConnection() async {
+    _generation++;
+    _up = false;
+    final pending = _pending;
+    _pending = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(
+        const BleTransportException('Bağlantı beklemesi iptal edildi.'),
+      );
+    }
     final sub = _connection;
     _connection = null;
     _deviceId = null;
