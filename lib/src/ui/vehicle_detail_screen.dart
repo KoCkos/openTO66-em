@@ -164,6 +164,12 @@ class _VehicleDetailBody extends ConsumerWidget {
         // --- Kumanda: tek dokunuş ---
         const SizedBox(height: 14),
         const ControlPanel(),
+        // Açık cam/kapı: gözden kaçmasın diye kontrollerin hemen altında,
+        // yalnızca bir şey açıksa.
+        if (openings != null && openings.anyOpen) ...[
+          const SizedBox(height: 12),
+          OpeningsCard(openings: openings, live: linked, now: now),
+        ],
         if (phase != ChargePhase.none) ...[
           const SizedBox(height: 12),
           const ChargingCard(),
@@ -219,11 +225,6 @@ class _VehicleDetailBody extends ConsumerWidget {
             subtitle: 'Son şarjdan beri',
             onTap: () => context.go(AppRoutes.driveLog),
           ),
-        ],
-        // Açık cam/kapı: sayfanın en altında, yalnızca bir şey açıksa.
-        if (openings != null && openings.anyOpen) ...[
-          const SizedBox(height: 12),
-          OpeningsCard(openings: openings, live: linked, now: now),
         ],
       ],
     );

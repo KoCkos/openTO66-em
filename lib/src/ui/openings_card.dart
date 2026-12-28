@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ble/car_status.dart';
 import '../charging/charge_format.dart';
+import '../diag/diag_log.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import 'drive_format.dart';
@@ -31,9 +32,23 @@ class LastOpenings extends AutoDisposeNotifier<CarOpenings?> {
       final v = next.valueOrNull;
       if (v != null) {
         state = CarOpenings.fromStatus(v.status, v.receivedAt);
+        _log(v.status);
       }
     });
     return null;
+  }
+
+  String? _logged;
+
+  /// Eşleme araçta tam doğrulanmadı: hangi baytın değiştiği günlükten görülsün.
+  void _log(CarStatus c) {
+    final line =
+        'kapı ${c.ajarDriver} ${c.ajarCoDriver} ${c.ajarRearLeft} '
+        '${c.ajarRearRight}, bagaj ${c.ajarTrunkLid}, cam ${c.windowFrontLeft} '
+        '${c.windowFrontRight} ${c.windowRearLeft} ${c.windowRearRight}';
+    if (line == _logged) return;
+    _logged = line;
+    DiagLog.instance.add('ARAÇ BLUETOOTH', line);
   }
 }
 

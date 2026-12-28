@@ -20,7 +20,7 @@ Görüntülerdeki bütün veriler uydurmadır.
 
 - **Araç durumu:** batarya, tahmini menzil, toplam kilometre, lastik basıncı, sıcaklık ve son veri zamanı; aracı haritada bulma
 - **Şarj:** tahmini güç, kalan süre, bitiş saati, oturum geçmişi ve kesinti uyarısı
-- **Klima:** telefondan veya saatten uzaktan açma, kapatma ve sıcaklık ayarı
+- **Klima:** telefondan veya saatten uzaktan açma, kapatma ve sıcaklık ayarı. Android'de aracın 15 dakikalık kapanmasından sonra yeniden açarak uzun süre tutma ve haftalık zamanlama; iPhone'da arka planda yalnızca hatırlatma
 - **Dijital anahtar:** Bluetooth ile kilit, bagaj ve çalıştırma. Uygulama açılınca daha önce bağlanılan araca kendiliğinden bağlanır (Ayarlar'dan kapatılabilir). Kurulumdan sonra internetsiz çalışır, süresi dolmadan kendiliğinden yenilenir
 - **Akıllı saat:** Apple Watch ve Wear OS uygulaması. Saat kendi anahtarıyla araca doğrudan bağlanır; kurulumdan sonra bunun için telefon veya internet gerekmez. Batarya, klima ve lastikleri gösterir, kadrana kısayol ekler, kapalı telefon uygulamasını uyandırabilir
 - **Sürüşler:** haftalık, aylık ve yıllık sürüş günlüğü; aylık içgörüler, geçen ay ve topluluk karşılaştırması
@@ -28,7 +28,7 @@ Görüntülerdeki bütün veriler uydurmadır.
 - **Destek kayıtları:** destek taleplerinin durumu ve geçmişi
 - **Rota:** harita uygulamasındaki **Paylaş** menüsünden hedefi doğrudan araca gönderme (Android), bağlantı yapıştırma
 - **Ana ekran widget'ları:** araç, batarya halkası, şarj, klima, lastikler ve kısayollar
-- **Açık bırakılanlar:** Bluetooth'tan okunan açık cam, kapı ve bagaj ana ekranın altında görünür; bağlantı kopunca son görülen saatiyle kalır. Yalnızca bir şey açıkken çıkar
+- **Açık bırakılanlar:** Bluetooth'tan okunan açık cam, kapı ve bagaj ana ekranda kontrollerin altında görünür; bağlantı kopunca son görülen saatiyle kalır. Yalnızca bir şey açıkken çıkar
 - **Bildirimler:** şarj, düşük batarya, güncelleme ve uygulamadan çıkarken açık kalan cam, kapı veya bagaj uyarıları. Uygulama kapalıyken araç okunmaz
 - **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken günlüğü dosya olarak tek dokunuşla paylaşma veya kaydetme (Android: İndirilenler, iPhone: Dosyalar). Sunucu istekleri adresle değil, API dosyasındaki alan adıyla (`paths.vehicleInfo` gibi) yazılır. Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez. Gerçek cihazda henüz denenmedi
 - Açık ve koyu tema
@@ -55,6 +55,7 @@ Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; y
 | API dosyasıyla çalışma | Gerçek hesapla denendi |
 | Sürüş içgörüleri, servis durumu, destek kayıtları | Önceki sürümde gerçek hesapla denendi |
 | Klima, bildirimler, Android widget'ları | Otomatik testlerden geçti |
+| Klima süresi (15 dakikadan uzun) ve zamanlama | Otomatik testlerden geçti, **araçta ve gerçek telefonda denenmedi** |
 | Açık cam, kapı ve bagaj uyarısı; klima komutunun sonucunu okuma | Otomatik testlerden geçti, **araçta doğrulanmadı** |
 | iPhone widget'ları | Önceki sürümde gerçek iPhone'da çalıştı |
 | Apple Watch uygulaması | Gerçek saat ve araçla çalıştı |
@@ -133,6 +134,7 @@ lib/src/
   secure_key/    Android Keystore / iOS Secure Enclave köprüsü
   offline/       İnternetsiz kullanım için şifreli kasa
   charging/      Şarj tahmini ve oturum geçmişi
+  climate/       Klima süresi ve zamanlama
   background/    Arka plan izleme
   notifications/ Bildirimler
   home_widget/   Ana ekran widget'larının verisi

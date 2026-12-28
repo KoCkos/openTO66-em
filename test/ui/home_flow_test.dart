@@ -32,6 +32,7 @@ import 'package:opento66/src/ui/auto_connect_host.dart';
 import 'package:opento66/src/ui/car_finder.dart';
 import 'package:opento66/src/ui/car_pose.dart';
 import 'package:opento66/src/ui/climate_control.dart';
+import 'package:opento66/src/diag/diag_log.dart';
 import 'package:opento66/src/ui/openings_card.dart';
 import 'package:opento66/src/ui/smart_access_screen.dart';
 import 'package:opento66/src/ui/ui_providers.dart';
@@ -618,6 +619,14 @@ void main() {
       expect(find.text('Bagaj'), findsWidgets);
       expect(find.text('Canlı'), findsOneWidget);
       expect(h.commands, isEmpty);
+      expect(
+        DiagLog.instance.lines.last,
+        endsWith('[ARAÇ BLUETOOTH] kapı 0 0 0 0, bagaj 1, cam 120 0 0 0'),
+      );
+      // Kontrollerin hemen altında, klima kartının üstünde.
+      final card = t.getRect(_k('openings_card'));
+      expect(card.top, greaterThan(t.getRect(_k('control_climate')).bottom));
+      expect(card.bottom, lessThan(t.getRect(_k('climate_card')).top));
 
       h.link.controller.emitStatus(_carStatus(h.now));
       await _run(t, 300);
