@@ -30,7 +30,7 @@ Görüntülerdeki bütün veriler uydurmadır.
 - **Ana ekran widget'ları:** araç, batarya halkası, şarj, klima, lastikler ve kısayollar
 - **Açık bırakılanlar:** Bluetooth'tan okunan açık cam, kapı ve bagaj ana ekranın altında görünür; bağlantı kopunca son görülen saatiyle kalır. Yalnızca bir şey açıkken çıkar
 - **Bildirimler:** şarj, düşük batarya, güncelleme ve uygulamadan çıkarken açık kalan cam, kapı veya bagaj uyarıları. Uygulama kapalıyken araç okunmaz
-- **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken gönderilecek dosyayı kaydetme (Android: İndirilenler, iPhone: Dosyalar). Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez. Gerçek cihazda henüz denenmedi
+- **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken günlüğü dosya olarak tek dokunuşla paylaşma veya kaydetme (Android: İndirilenler, iPhone: Dosyalar). Sunucu istekleri adresle değil, API dosyasındaki alan adıyla (`paths.vehicleInfo` gibi) yazılır. Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez. Gerçek cihazda henüz denenmedi
 - Açık ve koyu tema
 
 ## API dosyası

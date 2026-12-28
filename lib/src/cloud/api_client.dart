@@ -128,6 +128,9 @@ class ApiClient {
     };
     final uri = _uri(base, path, query);
 
+    // Günlüğe adres ve yol değil, API dosyasındaki alan adları yazılır.
+    final call = '$method ${describeApiCall(ApiProfile.active, base, path)}';
+    final watch = Stopwatch()..start();
     http.Response response;
     try {
       final future = method == 'POST'
@@ -135,42 +138,124 @@ class ApiClient {
           : _http.get(uri, headers: headers);
       response = await future.timeout(timeout);
     } on TimeoutException {
-      DiagLog.instance.add('API', '$method zaman aşımı');
+      DiagLog.instance.add(
+        'API',
+        '$call zaman aşımı (${watch.elapsedMilliseconds} ms)',
+      );
       throw const ApiNetworkException('Servis zaman aşımına uğradı.');
-    } on http.ClientException {
-      DiagLog.instance.add('API', '$method ulaşılamadı');
-      throw const ApiNetworkException('Servise ulaşılamadı.');
     } on Exception catch (e) {
-      DiagLog.instance.add('API', '$method ulaşılamadı (${e.runtimeType})');
-      // SocketException / TLS vb.; ayrıntı (URL/VIN içerebilir) taşınmaz.
+      // SocketException / TLS vb.; hata metni (URL/VIN içerebilir) taşınmaz.
+      DiagLog.instance.add(
+        'API',
+        '$call ulaşılamadı: ${describeNetworkError(e)} '
+            '(${watch.elapsedMilliseconds} ms) · adres ya da bağlantı sorunu',
+      );
       throw const ApiNetworkException('Servise ulaşılamadı.');
     }
 
     final status = response.statusCode;
-    // Yol ve adres yazılmaz; yalnız yöntem ve durum kodu.
-    DiagLog.instance.add('API', '$method → HTTP $status');
+    final bytes = response.bodyBytes.length;
+    final size = bytes < 1024
+        ? '$bytes B'
+        : '${(bytes / 1024).toStringAsFixed(1).replaceAll('.', ',')} KB';
+    final line =
+        '$call → HTTP $status (${watch.elapsedMilliseconds} ms, $size)';
+    final empty = emptyStatuses.contains(status) || status == 204;
+    final ok = status >= 200 && status < 300;
+
+    Object? decoded;
+    var badJson = false;
+    if (ok && !empty) {
+      final text = utf8.decode(response.bodyBytes, allowMalformed: true).trim();
+      if (text.isNotEmpty) {
+        try {
+          decoded = jsonDecode(text);
+        } on FormatException {
+          badJson = true;
+        }
+      }
+    }
+
+    final serverMessage = ok || status == 204
+        ? null
+        : _serverMessage(response, token);
+    final type = _contentType(response);
+    final html = type != null && !type.contains('json');
+    DiagLog.instance.add(
+      'API',
+      <String>[
+        line,
+        if (empty && status != 204 && !ok) 'kayıt yok sayıldı',
+        if (badJson) 'JSON çözümlenemedi',
+        if ((!ok || badJson) && status != 204 && html) 'içerik: $type',
+        if (status == 404) 'API dosyasındaki bu yol yanlış olabilir',
+        if (status == 401 || status == 403)
+          'oturum ya da API dosyasındaki giriş ayarları/başlıklar yanlış '
+              'olabilir',
+        if (badJson) 'API dosyasındaki adres yanlış olabilir',
+        // HTML sayfasının metni yazılmaz.
+        if (serverMessage != null && !_looksLikeHtml(response))
+          'sunucu: ${_forLog(serverMessage, query, body)}',
+      ].join(' · '),
+    );
+
     if (status == 401 || status == 403) {
       throw ApiAuthException(
         'Araç servisi bu oturumu reddetti. Yeniden giriş yapın.',
         status,
-        _serverMessage(response, token),
+        serverMessage,
       );
     }
-    if (emptyStatuses.contains(status) || status == 204) return null;
-    if (status < 200 || status >= 300) {
+    if (empty) return null;
+    if (!ok) {
       throw ApiHttpException(
         'Servis hatası (HTTP $status).',
         statusCode: status,
-        serverMessage: _serverMessage(response, token),
+        serverMessage: serverMessage,
       );
     }
-    final text = utf8.decode(response.bodyBytes, allowMalformed: true).trim();
-    if (text.isEmpty) return null;
-    try {
-      return jsonDecode(text);
-    } on FormatException {
-      throw const ApiFormatException();
+    if (badJson) throw const ApiFormatException();
+    return decoded;
+  }
+
+  static bool _looksLikeHtml(http.Response response) =>
+      _contentType(response) == 'text/html' ||
+      utf8
+          .decode(response.bodyBytes, allowMalformed: true)
+          .trimLeft()
+          .startsWith('<');
+
+  static String? _contentType(http.Response response) {
+    final value = response.headers['content-type']?.split(';').first.trim();
+    if (value == null) return null;
+    final lower = value.toLowerCase();
+    return RegExp(r'^[a-z]+/[a-z0-9+-]+$').hasMatch(lower) ? lower : null;
+  }
+
+  /// Sunucu mesajı isteğin ve API dosyasının değerlerini yineleyebilir.
+  String _forLog(String message, Map<String, String>? query, Object? body) {
+    Iterable<String> leaves(Object? v) sync* {
+      if (v is Map) {
+        for (final e in v.values) {
+          yield* leaves(e);
+        }
+      } else if (v is Iterable) {
+        for (final e in v) {
+          yield* leaves(e);
+        }
+      } else if (v != null && v is! bool) {
+        yield '$v';
+      }
     }
+
+    return scrubServerMessage(
+      message,
+      secrets: [
+        ...?ApiProfile.active?.secretValues,
+        ...leaves(query),
+        ...leaves(body),
+      ],
+    );
   }
 
   static const _messageKeys = <String>[

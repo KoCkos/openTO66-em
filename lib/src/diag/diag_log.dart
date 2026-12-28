@@ -2,8 +2,12 @@
 ///
 /// GÜVENLİK KURALI: bu günlük herkese açık paylaşılabilir. İki katman vardır:
 ///  1. Çağıran yalnızca sabit metin, enum adı, sayısal kod ve hata TÜRÜ yazar;
-///     sunucu yanıtı, API dosyası, adres, kimlik veya ad yazmaz.
-///  2. Her satır yazılmadan önce [sanitizeDiagText] süzgecinden geçer.
+///     API dosyasının değerlerini, adres, yol, kimlik veya ad yazmaz. API
+///     dosyasından yalnızca herkese açık alan ADI yazılabilir
+///     (`paths.vehicleInfo` gibi). Tek istisna, sunucunun kısa hata mesajıdır:
+///     önce [scrubServerMessage] ile ayıklanır.
+///  2. Her satır yazılmadan önce [sanitizeDiagText] süzgecinden geçer. Süzgeç
+///     yalnız sabit listedeki alan adlarına ([kApiFieldNames]) dokunmaz.
 /// Süzgeç kişi adlarını tanıyamaz (yalnız `ad: …` gibi etiketliyse); bu yüzden
 /// birinci katman esastır.
 library;
@@ -11,31 +15,57 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import '../core/api_fields.dart';
 import '../core/mask.dart';
 
 /// Uygulama sürümü; `pubspec.yaml` ile eşitliği testle denetlenir.
 const String kDiagAppVersion = '0.1.0+1';
 
 /// Halka tampon: en çok [capacity] satır tutar; [attach] sonrası diske de yazar.
+///
+/// Art arda gelen aynı ileti tek satırda sayılır. Disk yazmaları [saveDelay]
+/// boyunca biriktirilir; [flush] hemen yazar.
 class DiagLog {
-  DiagLog({this.capacity = 500, this._clock = DateTime.now});
+  DiagLog({
+    this.capacity = 1500,
+    this.saveDelay = const Duration(milliseconds: 500),
+    this._clock = DateTime.now,
+  });
 
   static final DiagLog instance = DiagLog();
 
   final int capacity;
+  final Duration saveDelay;
   final DateTime Function() _clock;
   final List<String> _lines = <String>[];
   File? _file;
+  Timer? _timer;
   bool _dirty = false;
   Future<void> _io = Future<void>.value();
+  String? _lastEntry;
+  int _repeat = 1;
+
+  /// Diske yapılan yazma sayısı (testler için).
+  int writeCount = 0;
 
   List<String> get lines => List<String>.unmodifiable(_lines);
 
   /// Bir olay ekler. Asla hata fırlatmaz.
   void add(String tag, String message) {
-    _lines.add('${_stamp(_clock())} [$tag] ${sanitizeDiagText(message)}');
-    _trim();
+    final entry = '[$tag] ${sanitizeDiagText(message)}';
+    final stamp = _stamp(_clock());
+    if (entry == _lastEntry && _lines.isNotEmpty) {
+      _repeat++;
+      _lines.last = '$stamp $entry ($_repeat kez)';
+    } else {
+      _lastEntry = entry;
+      _repeat = 1;
+      _lines.add('$stamp $entry');
+      _trim();
+    }
     _save();
+    // Uygulama hatadan sonra kapanabilir: beklemeden yazılır.
+    if (tag == 'HATA') _write();
   }
 
   /// Kalıcı dosyayı bağlar; önceki oturumun satırları başa eklenir.
@@ -59,17 +89,23 @@ class DiagLog {
 
   Future<void> clear() {
     _lines.clear();
+    _lastEntry = null;
     _save();
     return flush();
   }
 
-  /// Bekleyen disk yazmalarının bitmesini bekler.
-  Future<void> flush() => _io;
+  /// Bekleyen satırları hemen diske yazar ve yazmanın bitmesini bekler.
+  Future<void> flush() {
+    if (_file == null) return Future<void>.value();
+    _write();
+    return _io;
+  }
 
   /// Paylaşılacak dosyanın tam metni.
   String export({required List<String> environment}) => <String>[
     'openTO66 teşhis günlüğü',
     ...environment,
+    'Satır: ${_lines.length}',
     '---',
     ..._lines,
     '',
@@ -81,14 +117,21 @@ class DiagLog {
     }
   }
 
-  /// Arka arkaya gelen olaylar tek yazmada birleşir.
   void _save() {
-    final file = _file;
-    if (file == null || _dirty) return;
+    if (_file == null) return;
     _dirty = true;
+    _timer ??= Timer(saveDelay, _write);
+  }
+
+  void _write() {
+    _timer?.cancel();
+    _timer = null;
+    final file = _file;
+    if (file == null || !_dirty) return;
+    _dirty = false;
     _io = _io.then((_) async {
-      _dirty = false;
       try {
+        writeCount++;
         await file.writeAsString(_lines.join('\n'), flush: true);
       } on Object {
         // Disk dolu vb.: günlük uygulamayı asla düşürmez.
@@ -123,10 +166,85 @@ String describeError(Object error, StackTrace? stack) {
       : '${error.runtimeType} $frames';
 }
 
+/// Hata metninden yalnız Apple'ın Bluetooth hata alanı ve numarası; yoksa boş.
+/// `Code=` biçimi süzgeçte sır sayıldığı için "kod" diye yazılır.
+String appleErrorCodes(Object? error) {
+  final found = RegExp(r'\b(CB(?:ATT)?ErrorDomain) Code=(\d{1,4})\b')
+      .allMatches('$error')
+      .map((m) => '${m[1]} kod ${m[2]}')
+      .toSet();
+  return found.isEmpty ? '' : ' ${found.join(', ')}';
+}
+
+/// Ağ hatasının türü; hata metni (adres içerebilir) yazılmaz.
+String describeNetworkError(Object error) {
+  if (error is TimeoutException) return 'zaman aşımı';
+  if (error is HandshakeException || error is TlsException) {
+    return 'TLS (güvenli bağlantı) hatası';
+  }
+  if (error is SocketException) {
+    final code = error.osError?.errorCode;
+    if (error.message.contains('Failed host lookup')) return 'DNS bulunamadı';
+    // Sırasıyla Linux/Android, Apple ve Windows numaraları.
+    return switch (code) {
+      111 || 61 || 1225 || 10061 => 'bağlantı reddedildi',
+      110 || 60 || 121 || 10060 => 'zaman aşımı',
+      101 || 113 || 51 || 65 || 10051 || 10065 => 'ağa erişilemiyor',
+      104 || 54 || 10054 => 'bağlantı koptu',
+      _ => 'bağlantı hatası (soket ${code ?? '-'})',
+    };
+  }
+  return '${error.runtimeType}';
+}
+
+/// Sunucunun hata mesajını günlüğe yazmadan önce ayıklar: [secrets] (API
+/// dosyasının ve isteğin değerleri), yollar, tırnaklı parçalar, JSON, plaka ve
+/// koordinat.
+String scrubServerMessage(
+  String message, {
+  Iterable<String> secrets = const <String>[],
+}) {
+  var out = message;
+  final known = secrets.where((s) => s.trim().length >= 3).toSet().toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  for (final s in known) {
+    out = out.replaceAll(
+      RegExp(RegExp.escape(s), caseSensitive: false),
+      '<gizli>',
+    );
+  }
+  return out
+      .replaceAll(RegExp(r'\{.*', dotAll: true), '<json>')
+      .replaceAll(RegExp(r'"[^"]*("|$)|“[^”]*(”|$)'), '<…>')
+      .replaceAll(RegExp(r"(?<!\w)'[^']*'(?!\w)"), '<…>')
+      .replaceAll(RegExp(r'/[^\s,;()<>\[\]]+'), '<yol>')
+      .replaceAll(RegExp(r'-?\d{1,3}\.\d{3,}'), '<sayı>')
+      .replaceAll(RegExp(r'\b\d{2}\s?[A-ZÇĞİÖŞÜ]{1,4}\s?\d{2,5}\b'), '<plaka>');
+}
+
+/// Yalnız noktalı şema adları; gerçek bir adresin parçası olan korunmaz.
+final RegExp _fieldName = RegExp(
+  r'(?<![\w.@-])(?<!//)(?:' +
+      kApiFieldNames
+          .where((f) => f.contains('.'))
+          .map(RegExp.escape)
+          .join('|') +
+      r''')(?![\w@-])(?!\.\w)(?!\s*["']?\s*[=:])''',
+);
+
 /// Serbest metinden kimlik, sır ve adres sayılabilecek her şeyi çıkarır.
 /// Sıra önemlidir: bütün yapılar (JSON, URL) parçalarından önce işlenir.
 String sanitizeDiagText(String text) {
-  var out = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  var out = text
+      .replaceAll(RegExp(r'[\uE000-\uF8FF]'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  // Alan adları süzgecin dışında tutulur, sonda geri konur.
+  final kept = <String>[];
+  out = out.replaceAllMapped(_fieldName, (m) {
+    kept.add(m[0]!);
+    return '\uE000${String.fromCharCode(0xE100 + kept.length - 1)}\uE001';
+  });
   RegExp re(String source) => RegExp(source, caseSensitive: false);
 
   out = out
@@ -188,6 +306,11 @@ String sanitizeDiagText(String text) {
         re(r'\d{6,}'),
         (m) => '…${m[0]!.substring(m[0]!.length - 4)}',
       );
+
+  out = out.replaceAllMapped(
+    RegExp('\uE000(.)\uE001'),
+    (m) => kept[m[1]!.codeUnitAt(0) - 0xE100],
+  );
 
   return out.length > 300 ? '${out.substring(0, 299)}…' : out;
 }

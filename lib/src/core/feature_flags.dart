@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Kapalı bir bayrak ilgili yazma çağrısını en alt katmanda durdurur.
 ///
 /// Bayrağın açık olması tek başına hiçbir şey göndermez: her yazma çağrısı
-/// kullanıcının dokunuşunu bekler ve kendiliğinden yinelenmez.
+/// kullanıcının dokunuşunu bekler ve kendiliğinden yinelenmez. Tek istisna,
+/// yanıtsız kalan klima komutunun aynı dokunuş içinde sınırlı yinelenmesidir
+/// (bkz. `ui/climate_control.dart`).
 class FeatureFlags {
   const FeatureFlags({
     this.climateCommand = true,

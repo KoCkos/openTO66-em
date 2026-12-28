@@ -111,17 +111,22 @@ class AuthController extends StateNotifier<AuthState> {
     _emit(const AuthState(status: AuthStatus.authenticating));
 
     final pkce = PkceParams.generate(random: _random);
+    void note(String text) => DiagLog.instance.add('GİRİŞ', text);
     try {
+      note('giriş sayfası açılıyor (auth.authorizeEndpoint)');
       final callback = await _browser.authorize(buildAuthorizeUri(pkce));
       if (epoch != _epoch) return;
+      note('geri dönüş alındı (auth.redirectUri)');
 
       final params = callback.queryParameters;
       final oauthError = params['error'];
       if (oauthError != null) {
+        note('giriş sayfası hata döndürdü: ${oauthErrorLabel(oauthError)}');
         _fail('Giriş reddedildi ($oauthError). Lütfen tekrar deneyin.');
         return;
       }
       if (params['state'] != pkce.state) {
+        note('state uyuşmuyor');
         _fail(
           'Giriş isteği doğrulanamadı (state uyuşmuyor). '
           'Lütfen girişi yeniden başlatın.',
@@ -130,6 +135,7 @@ class AuthController extends StateNotifier<AuthState> {
       }
       final code = params['code'];
       if (code == null || code.isEmpty) {
+        note('geri dönüşte yetkilendirme kodu yok');
         _fail('Giriş yanıtında yetkilendirme kodu bulunamadı.');
         return;
       }
@@ -145,6 +151,7 @@ class AuthController extends StateNotifier<AuthState> {
       _emitAuthenticated(tokens);
     } on AuthCancelledException {
       if (epoch != _epoch) return;
+      note('kullanıcı vazgeçti');
       _emit(
         const AuthState(
           status: AuthStatus.unauthenticated,
@@ -154,8 +161,9 @@ class AuthController extends StateNotifier<AuthState> {
     } on TokenEndpointException catch (e) {
       if (epoch != _epoch) return;
       _fail(e.message);
-    } catch (_) {
+    } catch (e) {
       if (epoch != _epoch) return;
+      note('beklenmeyen hata: ${e.runtimeType}');
       _fail(
         'Giriş sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.',
       );
@@ -237,6 +245,7 @@ class AuthController extends StateNotifier<AuthState> {
         return _refreshWith(current);
       });
     } on AuthLockTimeout {
+      DiagLog.instance.add('GİRİŞ', 'oturum yenileme kilidi zaman aşımı');
       throw const TokenEndpointException(
         TokenEndpointFailure.unreachable,
         'Oturum yenileme şu an meşgul. Lütfen tekrar deneyin.',

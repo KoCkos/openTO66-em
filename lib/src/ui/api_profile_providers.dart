@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
 import '../core/api_profile.dart';
+import '../diag/diag_log.dart';
 import 'appearance/appearance_providers.dart';
 import 'sign_out.dart';
 
@@ -67,6 +68,11 @@ class ApiProfileController extends StateNotifier<ApiProfile?> {
       await _store.save(next);
     }
     ApiProfile.active = next;
+    if (next == null) {
+      DiagLog.instance.add('API DOSYASI', 'kaldırıldı');
+    } else {
+      logApiFile(next, 'içe aktarıldı');
+    }
     if (mounted) state = next;
   }
 }

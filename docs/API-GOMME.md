@@ -43,7 +43,8 @@ yanıtlarında ve kayıtlarda da yazma.
 3. lib/src/core/api_profile.dart içindeki ApiProfileStore'a şu alanı ekle:
      /// Koda gömülü API dosyası; testler null yapar.
      static String? embedded = embeddedApiJson;
-   load() önce embedded değerini, o null ise telefondaki kaydı okusun. main.dart,
+   load() önce embedded değerini, o null ise telefondaki kaydı okusun. Gömülü
+   değer okunduğunda teşhis günlüğü logApiFile(profile, 'gömülü') ile yazılsın. main.dart,
    background_entry.dart ve watch_wake.dart zaten load() kullanır; onlara
    dokunma. ApiProfile.parse'taki denetimleri kaldırma veya gevşetme.
 

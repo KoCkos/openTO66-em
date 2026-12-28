@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../core/app_config.dart';
+import '../diag/diag_log.dart';
 import 'auth_models.dart';
 import 'jwt.dart';
 
@@ -48,6 +49,26 @@ class TokenEndpointException implements Exception {
   @override
   String toString() => 'TokenEndpointException($failure, $detail)';
 }
+
+const Set<String> _oauthErrors = {
+  'invalid_request',
+  'invalid_client',
+  'invalid_grant',
+  'unauthorized_client',
+  'unsupported_grant_type',
+  'unsupported_response_type',
+  'invalid_scope',
+  'access_denied',
+  'server_error',
+  'temporarily_unavailable',
+  'login_required',
+  'consent_required',
+  'interaction_required',
+};
+
+/// Günlüğe yalnız standart OAuth hata kodu yazılır.
+String oauthErrorLabel(Object? code) =>
+    _oauthErrors.contains(code) ? code! as String : 'bilinmeyen hata kodu';
 
 abstract class TokenEndpoint {
   /// `authorization_code` grant. [expectedNonce] verilirse ve yanıttaki
@@ -98,6 +119,7 @@ class HttpTokenEndpoint implements TokenEndpoint {
       final claims = (idToken is String) ? decodeJwtPayload(idToken) : null;
       final nonce = claims?['nonce'];
       if (nonce != null && nonce != expectedNonce) {
+        DiagLog.instance.add('GİRİŞ', 'yanıtta nonce uyuşmuyor');
         throw const TokenEndpointException(
           TokenEndpointFailure.invalidResponse,
           'Kimlik doğrulama yanıtı geçersiz (nonce uyuşmuyor). '
@@ -128,6 +150,12 @@ class HttpTokenEndpoint implements TokenEndpoint {
   }
 
   Future<Map<String, dynamic>> _post(Map<String, String> form) async {
+    final call = form['grant_type'] == 'refresh_token'
+        ? 'oturum yenileme'
+        : 'kod değişimi';
+    void note(String result) =>
+        DiagLog.instance.add('GİRİŞ', '$call (auth.tokenEndpoint) $result');
+
     http.Response response;
     try {
       response = await _client
@@ -137,7 +165,8 @@ class HttpTokenEndpoint implements TokenEndpoint {
             body: form, // Map gövde: application/x-www-form-urlencoded
           )
           .timeout(timeout);
-    } on Exception {
+    } on Exception catch (e) {
+      note('ulaşılamadı: ${describeNetworkError(e)}');
       throw const TokenEndpointException(
         TokenEndpointFailure.unreachable,
         'Kimlik servisine ulaşılamadı. Lütfen internet bağlantınızı '
@@ -157,6 +186,11 @@ class HttpTokenEndpoint implements TokenEndpoint {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final error = data?['error'];
       final code = error is String ? error : 'token_request_failed';
+      final status = response.statusCode;
+      note(
+        '→ HTTP $status, ${error == null ? 'hata kodu yok' : oauthErrorLabel(error)}'
+        '${status == 404 ? ' · API dosyasındaki bu adres yanlış olabilir' : ''}',
+      );
       if (code == 'invalid_grant') {
         throw TokenEndpointException(
           TokenEndpointFailure.invalidGrant,
@@ -173,11 +207,13 @@ class HttpTokenEndpoint implements TokenEndpoint {
 
     final access = data?['access_token'];
     if (data == null || access is! String || access.isEmpty) {
+      note('→ HTTP ${response.statusCode}, yanıtta oturum anahtarı yok');
       throw const TokenEndpointException(
         TokenEndpointFailure.invalidResponse,
         'Kimlik servisinden beklenen oturum bilgisi alınamadı.',
       );
     }
+    note('→ HTTP ${response.statusCode}, başarılı');
     return data;
   }
 

@@ -2,9 +2,48 @@
 library;
 
 import '../core/app_config.dart';
+import '../diag/diag_log.dart';
 import 'api_client.dart';
 import 'models.dart';
 import 'vin_service.dart';
+
+const List<String> _knownStatuses = [
+  'SNA',
+  'On',
+  'PreOn',
+  'Driving',
+  'PreDriving',
+  'Awake',
+  'Sleep',
+  'DeepSleep',
+  'PartialNetwork',
+  'Diagnostics',
+  'Off',
+  'Ready',
+  'Parked',
+];
+
+/// Günlük satırı: yalnız verinin yaşı ve bilinen durum adı.
+String describeVehicleData(Map<String, dynamic>? info, DateTime now) {
+  if (info == null) return 'veri gelmedi';
+  final stamp = jsonAt(info, ['telemetry', 'updatedOn']) ?? info['timestamp'];
+  final at = DateTime.tryParse('${stamp ?? ''}');
+  final minutes = at == null ? null : now.difference(at).inMinutes;
+  final age = switch (minutes) {
+    null => 'veri zamanı bilinmiyor',
+    < 120 => 'veri ${minutes < 0 ? 0 : minutes} dk önce',
+    < 2880 => 'veri ${minutes ~/ 60} saat önce',
+    _ => 'veri ${minutes ~/ 1440} gün önce',
+  };
+  final raw =
+      '${jsonAt(info, ['telemetry', 'vehicleStatus', 'content', 'vehicleStat', 'vehicleStatusValueEnum']) ?? ''}'
+          .toUpperCase();
+  var status = 'bilinmeyen';
+  for (final s in _knownStatuses) {
+    if (raw == 'VEHSTAT_${s.toUpperCase()}') status = 'VehStat_$s';
+  }
+  return '$age, durum $status';
+}
 
 class VehicleService {
   VehicleService(this._api);
@@ -58,6 +97,8 @@ class VehicleService {
         }
       }
     }
+
+    DiagLog.instance.add('ARAÇ', describeVehicleData(info, DateTime.now()));
 
     return VehicleSummary.fromApi(
       vin: entry.vin,

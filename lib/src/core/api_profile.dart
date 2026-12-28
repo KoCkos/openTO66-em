@@ -14,10 +14,24 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../diag/diag_log.dart';
+import 'api_fields.dart';
+
 /// Dosya okunamadı veya kurallara uymuyor; [message] kullanıcıya gösterilir.
 class ApiProfileFormatException implements Exception {
-  const ApiProfileFormatException(this.message);
+  const ApiProfileFormatException(this.message, {this.field});
   final String message;
+
+  /// Hatalı alanın şema adı; dosya hiç okunamadıysa `null`.
+  final String? field;
+
+  /// Teşhis günlüğü için: yalnız alan adı, dosya içeriği yok.
+  String get logReason => switch (field) {
+    null => 'JSON API dosyası olarak okunamadı',
+    'format' => 'format alanı "opento66-api" değil',
+    'version' => 'version alanı desteklenmiyor',
+    final f => '$f alanı eksik veya hatalı',
+  };
 
   @override
   String toString() => message;
@@ -197,7 +211,12 @@ class ApiProfile {
     } on FormatException {
       throw const ApiProfileFormatException('Bu dosya bir API dosyası değil.');
     }
-    return parse(text);
+    try {
+      return parse(text);
+    } on ApiProfileFormatException catch (e) {
+      DiagLog.instance.add('API DOSYASI', 'eklenmek istenen: ${e.logReason}');
+      rethrow;
+    }
   }
 
   static ApiProfile parse(String text) {
@@ -209,11 +228,15 @@ class ApiProfile {
       throw const ApiProfileFormatException('Bu dosya bir API dosyası değil.');
     }
     if (json is! Map || json['format'] != format) {
-      throw const ApiProfileFormatException('Bu dosya bir API dosyası değil.');
+      throw ApiProfileFormatException(
+        'Bu dosya bir API dosyası değil.',
+        field: json is Map ? 'format' : null,
+      );
     }
     if (json['version'] != version) {
       throw const ApiProfileFormatException(
         'Bu API dosyası uygulamanın bu sürümüyle uyumlu değil.',
+        field: 'version',
       );
     }
     final auth = _Section(json, 'auth');
@@ -286,7 +309,97 @@ class ApiProfile {
   }
 
   static ApiProfileFormatException _bad(String field) =>
-      ApiProfileFormatException('API dosyasında "$field" eksik veya hatalı.');
+      ApiProfileFormatException(
+        'API dosyasında "$field" eksik veya hatalı.',
+        field: field,
+      );
+
+  /// Sunucu mesajından ayıklanacak değerler: dosyadaki bütün metinler, yol
+  /// parçaları ve sunucu adları.
+  Iterable<String> get secretValues sync* {
+    Iterable<String> walk(Object? v) sync* {
+      if (v is Map) {
+        for (final e in v.values) {
+          yield* walk(e);
+        }
+      } else if (v is String) {
+        yield v;
+        yield* v.split('/');
+        final host = Uri.tryParse(v)?.host ?? '';
+        if (host.isNotEmpty) yield host;
+      }
+    }
+
+    final json = jsonDecode(source) as Map;
+    yield* walk({...json}..remove('format'));
+  }
+}
+
+/// Bir isteğin günlükte görünen adı: `hosts.vehicle paths.vehicleInfo`.
+///
+/// Yalnız API dosyasının alan adları döner. Yol, ayarlı bir yolun altındaysa
+/// en uzun eşleşme yazılır ve değişen kısım `/…` olur. Aynı değeri taşıyan
+/// alanlardan ilki yazılır.
+String describeApiCall(ApiProfile? profile, String base, String path) {
+  const unknown = 'bilinmeyen adres';
+  if (profile == null) return unknown;
+  String? origin(String? url) {
+    final u = Uri.tryParse(url ?? '');
+    return u == null || !u.hasAuthority ? null : u.origin;
+  }
+
+  final target = origin(base);
+  String? host;
+  if (target != null) {
+    for (final (name, url) in [
+      ('hosts.vehicle', profile.vehicleHost),
+      ('hosts.navigation', profile.navigationHost),
+      ('hosts.support', profile.supportHost),
+    ]) {
+      if (origin(url) == target) {
+        host = name;
+        break;
+      }
+    }
+  }
+
+  ApiPath? best;
+  var length = 0;
+  for (final e in profile._paths.entries) {
+    if (e.key.segment) continue;
+    final matches = path == e.value || path.startsWith('${e.value}/');
+    if (matches && e.value.length > length) {
+      best = e.key;
+      length = e.value.length;
+    }
+  }
+  if (best == null) return host == null ? unknown : '$host $unknown';
+
+  var name = 'paths.${best.name}';
+  var rest = path.substring(length);
+  // driveBase/{araç}/{parça}[/{kayıt}]
+  if (best == ApiPath.driveBase) {
+    final parts = rest.split('/');
+    for (final e in profile._paths.entries) {
+      if (e.key.segment && parts.length > 2 && parts[2] == e.value) {
+        name = '$name/…/paths.${e.key.name}';
+        rest = parts.length > 3 ? '/…' : '';
+        break;
+      }
+    }
+  }
+  if (rest.isNotEmpty) name = '$name/…';
+  return '${host ?? unknown} $name';
+}
+
+/// Kabul edilen dosyayı günlüğe yazar. [origin]: `kayıtlı`, `içe aktarıldı`
+/// veya `gömülü`.
+void logApiFile(ApiProfile profile, String origin) {
+  final report = apiFileReport(jsonDecode(profile.source) as Map);
+  DiagLog.instance.add('API DOSYASI', '$origin, ${report.first}');
+  for (final line in report.skip(1)) {
+    DiagLog.instance.add('API DOSYASI', line);
+  }
 }
 
 class _Section {
@@ -383,10 +496,16 @@ class ApiProfileStore {
   /// Bozuk veya eski biçimli kayıt yok sayılır.
   ApiProfile? load() {
     final raw = _prefs?.getString(key);
-    if (raw == null) return null;
+    if (raw == null) {
+      DiagLog.instance.add('API DOSYASI', 'kayıtlı dosya yok');
+      return null;
+    }
     try {
-      return ApiProfile.parse(raw);
-    } on ApiProfileFormatException {
+      final profile = ApiProfile.parse(raw);
+      logApiFile(profile, 'kayıtlı');
+      return profile;
+    } on ApiProfileFormatException catch (e) {
+      DiagLog.instance.add('API DOSYASI', 'kayıtlı dosya: ${e.logReason}');
       return null;
     }
   }

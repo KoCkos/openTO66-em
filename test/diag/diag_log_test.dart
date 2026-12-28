@@ -135,4 +135,18 @@ void main() {
       contains('version: $kDiagAppVersion'),
     );
   });
+
+  test('Apple hata metninden yalnız alan ve kod alınır', () {
+    expect(
+      appleErrorCodes(
+        'Error Domain=CBErrorDomain Code=6 "Adlı cihaz" '
+        'Error Domain=CBATTErrorDomain Code=15 AA:BB:CC:DD:EE:FF',
+      ),
+      ' CBErrorDomain kod 6, CBATTErrorDomain kod 15',
+    );
+    expect(appleErrorCodes('NSPOSIXErrorDomain Code=2 "x"'), '');
+    expect(appleErrorCodes(null), '');
+    // Süzgeçten bozulmadan geçer.
+    expect(sanitizeDiagText('CBErrorDomain kod 14'), 'CBErrorDomain kod 14');
+  });
 }
