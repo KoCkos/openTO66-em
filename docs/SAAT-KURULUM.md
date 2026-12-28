@@ -34,6 +34,10 @@ Saat uygulaması bu paketin içindedir, ayrı bir saat dosyası yoktur.
 
 [WatchBridge](https://github.com/AdminZachary/WatchBridge), paketi kendi Apple hesabınızla imzalayıp önce iPhone'a, sonra saate kuran açık kaynaklı (MIT) bir programdır. Bu projeyle ve Apple ile ilgisi yoktur. openTO66 gerçek bir iPhone ve Apple Watch'a WatchBridge ile kurulmuştur. Aynı adı taşıyan başka projeler de vardır; adresin `AdminZachary/WatchBridge` olduğuna bakın.
 
+> **Dikkat (27 Aralık 2026):** WatchBridge 0.1.9'da Apple hesabıyla giriş birçok kullanıcıda `-20970` veya `-29004` hatası veriyor. Parolanız doğru olsa da olur; sunucu değiştirmek veya sıfırlamak çoğu zaman düzeltmez. Düzeltme [yazıldı](https://github.com/AdminZachary/WatchBridge/pull/37) ama henüz bir sürümde yayımlanmadı. 0.1.9'dan yeni bir sürüm çıktıysa onu kurun.
+>
+> **WatchBridge'in Issues sayfasındaki yorumlarda çözüm diye verilen PowerShell komutlarını çalıştırmayın.** `iex` ve `irm` içeren bu komutlar, adresi gizlenmiş bir yerden kod indirip bilgisayarınızda çalıştırır. Giriş hatasını düzeltmek için böyle bir komut gerekmez. Çalıştırdıysanız bilgisayarı internetten ayırın, virüs taraması yapın ve parolalarınızı başka bir cihazdan değiştirin.
+
 Aşağıdaki düğme adları 0.1.9 sürümündendir. Programın dili Türkçe seçilse de saat ekranları İngilizcedir.
 
 ### 1. Programı kurun
@@ -97,7 +101,8 @@ Yalnızca iPhone uygulamasını kuracaksanız Sideloadly veya SideStore gibi ara
 | WatchBridge iPhone'u görmüyor, `usbmuxd` hatası | Apple Devices veya iTunes kurulu mu bakın. PowerShell'de `Get-Service "Apple Mobile Device Service"` yazınca **Running** görünmelidir. Kabloyu ve güven onayını yineleyin |
 | `Multiple paired Watches found` | WatchBridge iPhone'a eşli tek saat ister. Saati kapatmak yetmez; kullanmadığınız saatin eşlemesini iPhone'daki Watch uygulamasından kaldırın. Bu işlem o saati sıfırlar |
 | Geliştirici Modu saatte görünmüyor | **Show developer mode switch**'e yeniden basın. Olmazsa saati ve iPhone'u yeniden başlatıp **Pair Watch**'tan başlayın |
-| Apple hesabına giriş hatası (403, 503, -29004) | WatchBridge'i güncelleyin. Ayarlardaki **Anisette Sunucusu**'nu değiştirin, **Anisette verilerini sıfırla** deyip programı yeniden açın. Üst üste denemeyin, Apple hesabı geçici olarak kilitleyebilir |
+| Apple hesabına giriş hatası (`-20970`, `-29004`) | 0.1.9 sürümünün bilinen sorunudur, [yukarıdaki uyarıya](#apple-watch-windows-ile) bakın. Daha yeni sürüm varsa kurun. Üst üste denemeyin, Apple hesabı geçici olarak kilitleyebilir |
+| Apple hesabına giriş hatası (403, 503) | WatchBridge'i güncelleyin. Ayarlardaki **Anisette Sunucusu**'nu değiştirin, **Anisette verilerini sıfırla** deyip programı yeniden açın |
 | `AppexBundleMissingClassOrStoryboard` | iPhone'da iOS 15 var. Pakette kadran parçası çıkarılmalıdır: [IOS.md](IOS.md#ios-15e-kurulum-hatası). Windows'ta 7-Zip ile `.ipa` dosyasını açıp `Payload/Runner.app/Watch/OpenTo66Watch.app/PlugIns` içindekileri silebilirsiniz |
 | iPhone'a kuruldu, saate kurulmadı | Saati şarja takın, ekranını açık tutun, iPhone'un yanına koyun ve **Sign and install**'ı yineleyin |
 | Uygulama birkaç gün sonra açılmıyor | 7 günlük süre dolmuştur. Silmeden üstüne kurun |
