@@ -16,6 +16,15 @@ class _FakeBle implements FlutterReactiveBle {
   /// Doluysa bağlantı bu akışı verir.
   Stream<ConnectionStateUpdate>? updates;
 
+  List<DiscoveredDevice> found = [];
+
+  @override
+  Stream<DiscoveredDevice> scanForDevices({
+    required List<Uuid> withServices,
+    ScanMode scanMode = ScanMode.balanced,
+    bool requireLocationServicesEnabled = true,
+  }) => Stream.fromIterable(found);
+
   @override
   Stream<ConnectionStateUpdate> connectToDevice({
     required String id,
@@ -65,8 +74,40 @@ const _up = ConnectionStateUpdate(
   failure: null,
 );
 
+DiscoveredDevice _device(String id, String name, {bool service = false}) =>
+    DiscoveredDevice(
+      id: id,
+      name: name,
+      serviceData: const {},
+      manufacturerData: Uint8List(0),
+      rssi: -50,
+      serviceUuids: [if (service) Uuid.parse(BleGatt.serviceUuid)],
+    );
+
 void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  test('tarama addan ya da servisten tanır ve sayar', () async {
+    final ble = _FakeBle()
+      ..found = [
+        _device('ad', '${BleGatt.devicePrefix.trimRight()} 1'),
+        _device('servis', 'Bambaska', service: true),
+        _device('adsiz-servis', '', service: true),
+        _device('adsiz', ''),
+        _device('yabanci', 'Kulaklik'),
+        _device('yabanci', 'Kulaklik'),
+      ];
+    final stats = BleScanStats();
+    final results = await ReactiveBleTransport(
+      injected: ble,
+    ).scan(stats: stats).toList();
+    expect(results.map((r) => r.deviceId), ['ad', 'servis', 'adsiz-servis']);
+    expect(results.last.name, isEmpty);
+    expect(stats.seen, hasLength(5));
+    expect(stats.named, hasLength(3));
+    expect(stats.byName, {'ad'});
+    expect(stats.byService, {'servis', 'adsiz-servis'});
+  });
 
   group('kopma nedeni', () {
     test('aracın sildiği eşleşme ayrı bir hatadır, yeniden denenmez', () async {

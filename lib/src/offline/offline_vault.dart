@@ -94,10 +94,13 @@ class PairedCar {
   final String? deviceId;
   final String? name;
 
-  bool matches(String deviceId, String name) =>
-      this.name == null ||
-      this.deviceId == deviceId ||
-      this.name!.trim() == name.trim();
+  /// Adsız kaydedilmiş araç yalnız kimliğinden tanınır: boş ad, yakındaki her
+  /// adsız cihazla eşleşmesin.
+  bool matches(String deviceId, String name) {
+    final known = this.name?.trim();
+    if (known == null || this.deviceId == deviceId) return true;
+    return known.isNotEmpty && known == name.trim();
+  }
 
   @override
   bool operator ==(Object other) =>

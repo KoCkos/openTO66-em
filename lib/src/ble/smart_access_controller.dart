@@ -288,6 +288,13 @@ class SmartAccessController {
   _HlcProgressWaiter? _hlcProgressWaiter;
   bool _retrying = false;
 
+  /// Bu denemede araçtan bildirim geldi (yani eşleşme tamam).
+  bool _heardCar = false;
+
+  /// Aboneliğin başından beri geçen süre: eşleştirme penceresi en erken burada
+  /// açılır.
+  final Stopwatch _pairingWait = Stopwatch();
+
   bool _commandBusy = false;
   Completer<Uint8List>? _challengeWaiter;
   Completer<IlcMessage>? _ackWaiter;
@@ -323,7 +330,15 @@ class SmartAccessController {
   /// Tarar (gerekirse), bağlanır, keşfeder, MTU ister, abone olur, el
   /// sıkışmayı yürütür. HİÇBİR aşama yeniden denenmez; hata durumunda bağlantı
   /// kapatılır, durum `failed` olur ve hata fırlatılır.
-  Future<void> connect({String? deviceId, Duration? linkTimeout}) async {
+  ///
+  /// [handshakeTimeout] yalnız kullanıcının eşleştirme kodu girebileceği
+  /// bağlantıda verilir; o süre araçtan hiç bildirim gelmeden dolarsa
+  /// [BlePairingTimeoutException] fırlar.
+  Future<void> connect({
+    String? deviceId,
+    Duration? linkTimeout,
+    Duration? handshakeTimeout,
+  }) async {
     _ensureAlive();
     if (_state != SmartAccessState.idle &&
         _state != SmartAccessState.disconnected &&
@@ -367,23 +382,18 @@ class SmartAccessController {
 
       // Abonelik sırası: önce komut, sonra durum.
       _setState(SmartAccessState.subscribing);
+      _pairingWait.start();
       _cmdSub = transport
           .subscribe(SmartAccessChar.command)
           .listen(
             (v) => _enqueueInbound(SmartAccessChar.command, v),
-            onError: (Object _) => _emit(
-              SmartAccessEventType.protocolError,
-              'Komut karakteristiği bildirim hatası.',
-            ),
+            onError: (Object e) => _onNotifyError('Komut', e),
           );
       _statusSub = transport
           .subscribe(SmartAccessChar.status)
           .listen(
             (v) => _enqueueInbound(SmartAccessChar.status, v),
-            onError: (Object _) => _emit(
-              SmartAccessEventType.protocolError,
-              'Durum karakteristiği bildirim hatası.',
-            ),
+            onError: (Object e) => _onNotifyError('Durum', e),
           );
 
       _setState(SmartAccessState.handshaking);
@@ -392,11 +402,16 @@ class SmartAccessController {
       _maybeStartUserCertificateSend();
 
       await handshake.future.timeout(
-        _timeouts.handshake,
-        onTimeout: () => throw const HandshakeException(
-          'El sıkışma zaman aşımı: doğrulanmış CarStatus alınamadı.',
-          retryable: true,
-        ),
+        handshakeTimeout ?? _timeouts.handshake,
+        onTimeout: () {
+          if (handshakeTimeout != null && !_heardCar) {
+            throw const BlePairingTimeoutException();
+          }
+          throw const HandshakeException(
+            'El sıkışma zaman aşımı: doğrulanmış CarStatus alınamadı.',
+            retryable: true,
+          );
+        },
       );
       if (_state == SmartAccessState.handshaking) {
         _setState(SmartAccessState.ready);
@@ -419,6 +434,7 @@ class SmartAccessController {
   Future<void> connectWithRetry({
     String? deviceId,
     Duration? linkTimeout,
+    Duration? handshakeTimeout,
     int maxAttempts = 3,
     List<Duration> retryDelays = const <Duration>[
       Duration(seconds: 2),
@@ -440,17 +456,37 @@ class SmartAccessController {
           'Bağlantı denemesi $attempt/$maxAttempts başlatıldı.',
         );
         try {
-          await connect(deviceId: deviceId, linkTimeout: linkTimeout);
+          await connect(
+            deviceId: deviceId,
+            linkTimeout: linkTimeout,
+            handshakeTimeout: handshakeTimeout,
+          );
           return;
         } catch (e) {
+          // Kod beklenerek uzun süren deneme sessizce yinelenmez: kullanıcı
+          // yeni bir 90 saniyeyi beklemek yerine ne olduğunu görür. Çabuk gelen
+          // hata yine yeniden denenir.
+          final longWait =
+              handshakeTimeout != null &&
+              _pairingWait.elapsed >= _timeouts.handshake;
           final canRetry =
-              attempt < maxAttempts && e is BleProtocolException && e.retryable;
+              attempt < maxAttempts &&
+              !longWait &&
+              e is BleProtocolException &&
+              e.retryable;
           if (!canRetry) {
             if (attempt > 1) {
               _emit(
                 SmartAccessEventType.warning,
                 'Bağlantı $attempt denemede kurulamadı; tekrar durduruldu.',
               );
+            }
+            // Telefon pencereyi kendisi kapatıp bağlantıyı kesmiş olabilir.
+            if (longWait &&
+                !_heardCar &&
+                e is BleProtocolException &&
+                e.retryable) {
+              throw const BlePairingTimeoutException();
             }
             rethrow;
           }
@@ -666,8 +702,21 @@ class SmartAccessController {
   // Gelen trafik
   // ===========================================================================
 
+  /// Reddedilen eşleşme burada görünür. Günlüğe yalnız Apple hata kodu yazılır.
+  void _onNotifyError(String name, Object error) {
+    DiagLog.instance.add(
+      'GATT',
+      '${name.toLowerCase()} bildirimi hatası${appleErrorCodes(error)}',
+    );
+    _emit(
+      SmartAccessEventType.protocolError,
+      '$name karakteristiği bildirim hatası.',
+    );
+  }
+
   void _enqueueInbound(SmartAccessChar ch, Uint8List raw) {
     if (_disposed) return;
+    _heardCar = true;
     final copy = Uint8List.fromList(raw);
     _inbound = _inbound.then((_) => _processInbound(ch, copy));
   }
@@ -1266,6 +1315,10 @@ class SmartAccessController {
     _pendingCarChallenge = null;
     _ownChallenge = null;
     _mtu = BleGatt.attMtu;
+    _heardCar = false;
+    _pairingWait
+      ..stop()
+      ..reset();
     _cmdReasm = HlcReassembler();
     _statusReasm = HlcReassembler();
   }

@@ -25,6 +25,8 @@ import '../ble/ble.dart';
 import '../ble/smart_access_providers.dart';
 import '../cloud/api_client.dart';
 import '../core/api_profile.dart';
+import '../core/app_config.dart';
+import '../diag/diag_log.dart';
 import '../digitalkey/app_certificate_loader.dart';
 import '../offline/offline_vault.dart';
 import 'car_pose.dart';
@@ -133,6 +135,28 @@ final blePermissionProvider = Provider<Future<BlePermission> Function()>(
   },
 );
 
+/// iPhone'da telefona zaten bağlı olan (üreticinin uygulaması ya da sistem) ve
+/// aracın servisini sunan cihazlar. Bağlı cihaz reklam yapmadığı için taramada
+/// görünmez. Android'de çağrılmaz.
+final bleConnectedDevicesProvider =
+    Provider<Future<List<BleScanResult>> Function()>(
+      (ref) => () async {
+        final found = await iosBluetoothChannel.invokeListMethod<Object?>(
+          'connected',
+          BleGatt.serviceUuid,
+        );
+        return [
+          for (final d in (found ?? const []).whereType<Map<Object?, Object?>>())
+            if (d['id'] case final String id)
+              BleScanResult(
+                deviceId: id,
+                name: d['name'] as String? ?? '',
+                rssi: 0,
+              ),
+        ];
+      },
+    );
+
 /// Telefon bu cihazla eşleşmiş mi? `null` → platform bilgi vermiyor (iOS);
 /// bu durumda eşleşme, bağlantının başarıyla kurulmasıyla kanıtlanır ve
 /// sonraki bağlantılar için saklanır.
@@ -153,6 +177,8 @@ class VehicleLinkTimings {
     this.poll = const Duration(seconds: 1),
     this.codeFallback = const Duration(seconds: 15),
     this.known = const Duration(seconds: 5),
+    this.setupScan = const Duration(seconds: 45),
+    this.connected = const Duration(seconds: 1),
   });
 
   final Duration scan;
@@ -168,6 +194,12 @@ class VehicleLinkTimings {
 
   /// Bilinen araca taramadan bağlanmak için tanınan süre.
   final Duration known;
+
+  /// Kurulumdaki arama süresi: kullanıcı o sırada araca yeni biniyor olabilir.
+  final Duration setupScan;
+
+  /// Telefona bağlı cihazları sormak için tanınan süre.
+  final Duration connected;
 }
 
 final vehicleLinkTimingsProvider = Provider<VehicleLinkTimings>(
@@ -208,6 +240,10 @@ class _LinkFailure implements Exception {
   final bool outOfRange;
 }
 
+const _pairingIncomplete =
+    'Eşleştirme tamamlanmadı. Yeniden deneyin ve telefonunuzda açılan '
+    'Bluetooth eşleştirme penceresine 6 haneli kodu girin.';
+
 class _Cancelled implements Exception {
   const _Cancelled();
 }
@@ -240,6 +276,9 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
   /// Kod gösterilmeden bağlanılıyor (araç daha önce eşleşti).
   bool _codeSkipped = false;
   Timer? _codeTimer;
+
+  /// Süren aramayı erken bitirir.
+  void Function()? _stopSearch;
 
   final Stopwatch _elapsed = Stopwatch();
 
@@ -394,7 +433,7 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
         _set(VehicleLinkPhase.searching);
       }
 
-      final found = await _find(transport, known, timings);
+      final found = await _find(transport, known, timings, epoch, setup);
       _check(epoch);
 
       final bonded = await isBonded(found.name);
@@ -413,7 +452,11 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
 
       _codeSkipped = bonded == null && !showCode;
       try {
-        await controller.connectWithRetry(deviceId: found.deviceId);
+        await controller.connectWithRetry(
+          deviceId: found.deviceId,
+          // Kod gösterilirken kullanıcı araçta Bağlan'a dokunup kodu yazıyor.
+          handshakeTimeout: showCode ? timings.pairing : null,
+        );
       } finally {
         _codeSkipped = false;
         _codeTimer?.cancel();
@@ -481,24 +524,99 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
     BleTransport transport,
     PairedCar? known,
     VehicleLinkTimings timings,
+    int epoch,
+    bool setup,
   ) async {
     final waited = Stopwatch()..start();
+    final stats = BleScanStats();
+    // Android eşleşmeyi cihaz adıyla denetler; adsız sonuç orada kullanılamaz.
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    var attached = const <BleScanResult>[];
+    BleScanResult? found;
+    var fromConnected = false;
     try {
-      return await transport
-          .scan()
-          .firstWhere(
-            (r) =>
-                known == null ||
-                known.matches(r.deviceId, r.name) ||
-                (!_quiet && waited.elapsed > timings.known),
-          )
-          .timeout(timings.scan);
-    } catch (_) {
-      throw const _LinkFailure(
-        'Araç bulunamadı. Aracın yakınında olduğunuzdan ve telefonunuzun '
-        'Bluetooth özelliğinin açık olduğundan emin olun.',
+      if (ios) attached = await _connectedCars(timings);
+      _check(epoch);
+      for (final r in attached) {
+        if (known == null || known.matches(r.deviceId, r.name)) {
+          fromConnected = true;
+          return found = r;
+        }
+      }
+
+      final search = Completer<BleScanResult?>();
+      void end([BleScanResult? r]) {
+        if (!search.isCompleted) search.complete(r);
+      }
+
+      final sub = transport
+          .scan(stats: stats)
+          .listen(
+            (r) {
+              if (!ios && r.name.trim().isEmpty) return;
+              if (known == null ||
+                  known.matches(r.deviceId, r.name) ||
+                  (!_quiet && waited.elapsed > timings.known)) {
+                end(r);
+              }
+            },
+            onError: (Object _) => end(),
+            onDone: end,
+          );
+      final timer = Timer(setup ? timings.setupScan : timings.scan, end);
+      _stopSearch = end;
+      try {
+        found = await search.future;
+      } finally {
+        _stopSearch = null;
+        timer.cancel();
+        unawaited(sub.cancel());
+      }
+      _check(epoch);
+      // Bilinen araç çıkmadı: telefona bağlı olan, taramadaki başka araç gibi
+      // yalnız kullanıcı başlattıysa kabul edilir.
+      if (found == null && !_quiet && attached.isNotEmpty) {
+        fromConnected = true;
+        found = attached.first;
+      }
+      if (found != null) return found;
+      throw _LinkFailure(
+        setup
+            ? 'Araç bulunamadı. Araç uyanıkken içinde olun ve üreticinin '
+                  'uygulamasını tamamen kapatın. Araç telefonun Bluetooth '
+                  'ayarlarında kayıtlıysa kaldırıp yeniden deneyin.'
+            : 'Araç bulunamadı. Aracın yakınında olduğunuzdan ve telefonunuzun '
+                  'Bluetooth özelliğinin açık olduğundan emin olun.',
         outOfRange: true,
       );
+    } finally {
+      final result = epoch != _epoch || !mounted
+          ? 'iptal'
+          : found != null
+          ? 'bulundu'
+          : 'bulunamadı';
+      // Yalnız sayılar: cihaz adı, kimliği ve adresi yazılmaz.
+      DiagLog.instance.add(
+        'BLE',
+        'arama bitti: görülen ${stats.seen.length}, '
+            'adlı ${stats.named.length}, '
+            'önek eşleşen ${stats.byName.length}, '
+            'servis eşleşen ${stats.byService.length}, '
+            'telefona bağlı ${attached.length}, '
+            'kaynak ${fromConnected ? 'bağlı' : 'tarama'}, '
+            'süre ${waited.elapsed.inSeconds} sn, sonuç $result',
+      );
+    }
+  }
+
+  /// Sorgu aramayı geciktirmez ve bozmaz: hata ya da gecikme boş sayılır.
+  Future<List<BleScanResult>> _connectedCars(VehicleLinkTimings timings) async {
+    try {
+      return await _ref
+          .read(bleConnectedDevicesProvider)()
+          .timeout(timings.connected);
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -584,10 +702,7 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
         _check(epoch);
         if (await isBonded(found.name) == true) return;
         if (waited >= timings.pairing) {
-          throw const _LinkFailure(
-            'Eşleştirme tamamlanmadı. Yeniden deneyin ve telefonunuzda açılan '
-            'Bluetooth eşleştirme penceresine 6 haneli kodu girin.',
-          );
+          throw const _LinkFailure(_pairingIncomplete);
         }
         await Future<void>.delayed(timings.poll);
         waited += timings.poll;
@@ -634,6 +749,7 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
     _epoch++;
     _cancels++;
     _autoPaused = true;
+    _stopSearch?.call();
     final running = _running;
     state = const VehicleLinkState();
     await _quietly(_ref.read(smartAccessControllerProvider).disconnect);
@@ -672,6 +788,7 @@ class VehicleLinkController extends StateNotifier<VehicleLinkState> {
   @override
   void dispose() {
     _epoch++;
+    _stopSearch?.call();
     _codeTimer?.cancel();
     _sub?.cancel();
     super.dispose();
@@ -699,6 +816,7 @@ String linkErrorText(Object e) {
     return 'İnternet bağlantısı kurulamadı. Bağlantınızı kontrol edip yeniden '
         'deneyin.';
   }
+  if (e is BlePairingTimeoutException) return _pairingIncomplete;
   if (e is HandshakeException && !e.retryable) {
     return 'Araç bu telefonu doğrulayamadı. Dijital anahtar kurulumunu yeniden '
         'çalıştırın.';

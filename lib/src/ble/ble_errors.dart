@@ -56,6 +56,12 @@ class BlePairingLostException extends BleTransportException {
     : super('Araç bu telefonun eşleşmesini silmiş.', retryable: false);
 }
 
+/// Eşleştirme kodu için tanınan süre doldu ve araçtan hiç bildirim gelmedi.
+/// Kendiliğinden yeniden denenmez.
+class BlePairingTimeoutException extends BleProtocolException {
+  const BlePairingTimeoutException() : super('Eşleştirme tamamlanmadı.');
+}
+
 /// Komutun neden GÖNDERİLMEDİĞİNİ belirten sebepler.
 enum CommandRejection {
   /// `FeatureFlags.bleVehicleCommands` kapalı.

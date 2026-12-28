@@ -2,10 +2,15 @@ import CoreBluetooth
 import Flutter
 import UIKit
 
-/// `dev.opento66/bluetooth`: iOS Bluetooth iznini ister ve radyo durumunu bildirir.
+/// `dev.opento66/bluetooth`: iOS Bluetooth iznini ister, radyo durumunu bildirir
+/// ve telefona zaten bağlı olan cihazları listeler.
 ///
 /// `request` yanıtları: `granted`, `denied`, `off`, `unsupported`. İzin daha önce
 /// sorulmadıysa sistem penceresi açılır ve kullanıcı seçene kadar beklenir.
+///
+/// `connected` (argüman: servis UUID'si): o servisi sunan, telefona bağlı
+/// cihazlar; `{id, name}` listesi. Bağlı cihaz reklam yapmadığı için taramada
+/// görünmez.
 final class BluetoothAccessPlugin: NSObject, CBCentralManagerDelegate {
   private static let shared = BluetoothAccessPlugin()
 
@@ -17,12 +22,25 @@ final class BluetoothAccessPlugin: NSObject, CBCentralManagerDelegate {
     let channel = FlutterMethodChannel(
       name: "dev.opento66/bluetooth", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
-      guard call.method == "request" else {
+      switch call.method {
+      case "request":
+        shared.request(result)
+      case "connected":
+        // CBUUID geçersiz metinde uygulamayı düşürür; önce denetlenir.
+        guard let text = call.arguments as? String, isServiceUUID(text) else {
+          result([[String: String]]())
+          return
+        }
+        ConnectedLookup(service: CBUUID(string: text), result: result).start()
+      default:
         result(FlutterMethodNotImplemented)
-        return
       }
-      shared.request(result)
     }
+  }
+
+  private static func isServiceUUID(_ text: String) -> Bool {
+    if UUID(uuidString: text) != nil { return true }
+    return (text.count == 4 || text.count == 8) && text.allSatisfy { $0.isHexDigit }
   }
 
   private func request(_ result: @escaping FlutterResult) {
@@ -68,5 +86,47 @@ final class BluetoothAccessPlugin: NSObject, CBCentralManagerDelegate {
     let waiting = pending
     pending = []
     waiting.forEach { $0(answer) }
+  }
+}
+
+/// Tek bir `connected` sorgusu. Yanıt ana kuyrukta, tam bir kez verilir.
+private final class ConnectedLookup: NSObject, CBCentralManagerDelegate {
+  private let service: CBUUID
+  private var result: FlutterResult?
+  private var central: CBCentralManager?
+  /// Yanıt verilene kadar nesneyi ayakta tutar.
+  private var retained: ConnectedLookup?
+
+  init(service: CBUUID, result: @escaping FlutterResult) {
+    self.service = service
+    self.result = result
+    super.init()
+  }
+
+  func start() {
+    retained = self
+    central = CBCentralManager(
+      delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+    // Yönetici hazır olmazsa boş liste döner; tarama bekletilmez.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.finish() }
+  }
+
+  func centralManagerDidUpdateState(_ central: CBCentralManager) {
+    if central.state != .unknown && central.state != .resetting { finish() }
+  }
+
+  private func finish() {
+    guard let answer = result else { return }
+    result = nil
+    var found: [[String: String]] = []
+    if let central, central.state == .poweredOn {
+      found = central.retrieveConnectedPeripherals(withServices: [service]).map {
+        ["id": $0.identifier.uuidString, "name": $0.name ?? ""]
+      }
+    }
+    central?.delegate = nil
+    central = nil
+    answer(found)
+    retained = nil
   }
 }

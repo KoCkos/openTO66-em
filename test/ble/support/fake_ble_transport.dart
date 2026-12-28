@@ -42,16 +42,23 @@ class FakeBleTransport implements BleTransport {
   final StreamController<BleLinkState> _link =
       StreamController<BleLinkState>.broadcast();
 
+  /// Taramanın verdiği sonuçlar; [scanOpen] ise akış bunlardan sonra kapanmaz.
+  List<BleScanResult> scanResults = const [
+    BleScanResult(deviceId: 'fake-device', name: 'Example Car TEST', rssi: -40),
+  ];
+  bool scanOpen = false;
+
   @override
-  Stream<BleScanResult> scan({String? devicePrefix}) {
+  Stream<BleScanResult> scan({
+    String? devicePrefix,
+    BleScanStats? stats,
+  }) async* {
     scanCalls++;
-    return Stream<BleScanResult>.value(
-      const BleScanResult(
-        deviceId: 'fake-device',
-        name: 'Example Car TEST',
-        rssi: -40,
-      ),
-    );
+    for (final r in scanResults) {
+      stats?.seen.add(r.deviceId);
+      yield r;
+    }
+    if (scanOpen) await Completer<void>().future;
   }
 
   @override
@@ -106,6 +113,11 @@ class FakeBleTransport implements BleTransport {
     (c == SmartAccessChar.command ? _cmd : _status).add(
       Uint8List.fromList(value),
     );
+  }
+
+  /// Bildirim aboneliği hatası (reddedilen eşleşme burada görünür).
+  void emitNotifyError(SmartAccessChar c, Object error) {
+    (c == SmartAccessChar.command ? _cmd : _status).addError(error);
   }
 
   /// TEK BLOKLUK HLc mesajı bildirir (car→app mesajları ≤ 85 B). Çok blok için

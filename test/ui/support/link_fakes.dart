@@ -33,6 +33,9 @@ class FakeSmartAccess implements SmartAccessController {
   /// Her denemede istenen cihaz kimliği.
   final deviceIds = <String?>[];
 
+  /// Her denemede istenen el sıkışma süresi.
+  final handshakeTimeouts = <Duration?>[];
+
   /// Taramadan yapılan kısa deneme araca ulaşamaz.
   bool knownOutOfRange = false;
   final commands = <int>[];
@@ -69,10 +72,12 @@ class FakeSmartAccess implements SmartAccessController {
   Future<void> connectWithRetry({
     String? deviceId,
     Duration? linkTimeout,
+    Duration? handshakeTimeout,
     int maxAttempts = 3,
     List<Duration> retryDelays = const [],
   }) async {
     connects++;
+    handshakeTimeouts.add(handshakeTimeout);
     deviceIds.add(deviceId);
     if (knownOutOfRange && linkTimeout != null) {
       throw const BleTransportException('Test: menzilde değil.');
@@ -188,6 +193,10 @@ class LinkEnv {
   bool? bonded = false;
   BlePermission permission = BlePermission.granted;
   Future<Uint8List> Function()? certificate;
+
+  /// iPhone'a zaten bağlı cihazlar.
+  Future<List<BleScanResult>> Function() connectedDevices = () async => [];
+  int connectedQueries = 0;
   final secrets = InMemorySecretStore();
   late final OfflineVault vault = OfflineVault(secrets);
 
@@ -224,6 +233,10 @@ class LinkEnv {
     offlineVaultProvider.overrideWithValue(vault),
     blePermissionProvider.overrideWithValue(() async => permission),
     bleBondedProvider.overrideWithValue((_) async => bonded),
+    bleConnectedDevicesProvider.overrideWithValue(() {
+      connectedQueries++;
+      return connectedDevices();
+    }),
     vehicleLinkTimingsProvider.overrideWithValue(
       const VehicleLinkTimings(
         pairing: Duration(milliseconds: 60),

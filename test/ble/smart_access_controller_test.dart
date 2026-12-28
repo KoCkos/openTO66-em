@@ -8,6 +8,7 @@ import 'package:opento66/src/ble/ble_errors.dart';
 import 'package:opento66/src/ble/ble_transport.dart';
 import 'package:opento66/src/ble/ecdsa.dart';
 import 'package:opento66/src/ble/smart_access_controller.dart';
+import 'package:opento66/src/diag/diag_log.dart';
 
 import 'support/harness.dart';
 import 'support/protocol_vectors.dart';
@@ -1048,6 +1049,82 @@ void main() {
       h.fake.simulateLinkLoss();
       await outcome;
       expect(h.controller.state, SmartAccessState.disconnected);
+    });
+  });
+
+  group('eşleştirme kodu beklenirken', () {
+    const short = Duration(milliseconds: 40);
+    const long = Duration(milliseconds: 150);
+    late Harness h;
+    setUp(() => h = Harness(timeouts: testTimeouts(handshake: short)));
+
+    Future<void> connect({Duration? handshakeTimeout}) =>
+        h.controller.connectWithRetry(
+          handshakeTimeout: handshakeTimeout,
+          retryDelays: const [],
+        );
+
+    test('uzun süre tanınır; dolunca yeniden denenmez', () async {
+      final waited = Stopwatch()..start();
+      await expectLater(
+        connect(handshakeTimeout: long),
+        throwsA(isA<BlePairingTimeoutException>()),
+      );
+      expect(waited.elapsed, greaterThanOrEqualTo(long));
+      expect(h.fake.connectCalls, 1);
+    });
+
+    test('olağan bağlantı kısa sürede biter ve üç kez denenir', () async {
+      await expectLater(connect(), throwsA(isA<HandshakeException>()));
+      expect(h.fake.connectCalls, 3);
+    });
+
+    test('çabuk gelen hata yine yeniden denenir', () async {
+      h.fake.failConnectTimes = 1;
+      await expectLater(
+        connect(handshakeTimeout: long),
+        throwsA(isA<BlePairingTimeoutException>()),
+      );
+      expect(h.fake.connectCalls, 2);
+    });
+
+    test('uzun bekleyişten sonraki kopma da eşleşmedi sayılır', () async {
+      final result = expectLater(
+        connect(handshakeTimeout: const Duration(seconds: 5)),
+        throwsA(isA<BlePairingTimeoutException>()),
+      );
+      await settle(80);
+      h.fake.simulateLinkLoss();
+      await result;
+      expect(h.fake.connectCalls, 1);
+    });
+
+    test('araç konuştuysa süre aşımı eşleşme hatası değildir', () async {
+      final result = expectLater(
+        connect(handshakeTimeout: long),
+        throwsA(isA<HandshakeException>()),
+      );
+      await settle(10);
+      h.fake.emitRaw(SmartAccessChar.command, _seq(8, 0x7f));
+      await result;
+      expect(h.fake.connectCalls, 1);
+    });
+
+    test('abonelik hatası günlüğe yalnız Apple koduyla yazılır', () async {
+      await DiagLog.instance.clear();
+      final result = expectLater(
+        h.controller.connect(),
+        throwsA(isA<HandshakeException>()),
+      );
+      await settle(10);
+      h.fake.emitNotifyError(
+        SmartAccessChar.status,
+        'Error Domain=CBATTErrorDomain Code=15 "GIZLI-METIN"',
+      );
+      await result;
+      final log = DiagLog.instance.lines.join('\n');
+      expect(log, contains('durum bildirimi hatası CBATTErrorDomain kod 15'));
+      expect(log, isNot(contains('GIZLI')));
     });
   });
 }

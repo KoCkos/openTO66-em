@@ -53,16 +53,29 @@ class ReactiveBleTransport implements BleTransport {
   Stream<BleLinkState> get linkState => _link.stream;
 
   @override
-  Stream<BleScanResult> scan({String? devicePrefix}) {
-    // Servis filtresi KULLANILMAZ: reklam paketinde servis UUID'sinin yer
-    // aldığı doğrulanmadı; eşleşme cihaz adı önekiyle yapılır.
+  Stream<BleScanResult> scan({String? devicePrefix, BleScanStats? stats}) {
+    // Taramaya servis filtresi KONMAZ: servis UUID'sinin reklam paketinde yer
+    // aldığı doğrulanmadı. Cihaz adı önekiyle ya da (yayınlanıyorsa) servis
+    // UUID'siyle tanınır; iOS adı her zaman vermeyebilir.
     final wanted = (devicePrefix ?? BleGatt.devicePrefix).trimRight();
+    final service = _serviceUuid;
     return _ble
         .scanForDevices(
           withServices: const <Uuid>[],
           scanMode: ScanMode.lowLatency,
         )
-        .where((d) => d.name.trimRight().startsWith(wanted))
+        .where((d) {
+          final name = d.name.trimRight();
+          final byName = name.isNotEmpty && name.startsWith(wanted);
+          final byService = d.serviceUuids.contains(service);
+          if (stats != null) {
+            stats.seen.add(d.id);
+            if (name.isNotEmpty) stats.named.add(d.id);
+            if (byName) stats.byName.add(d.id);
+            if (byService) stats.byService.add(d.id);
+          }
+          return byName || byService;
+        })
         .map((d) => BleScanResult(deviceId: d.id, name: d.name, rssi: d.rssi));
   }
 
@@ -224,8 +237,8 @@ class ReactiveBleTransport implements BleTransport {
 
   // -- yardımcılar -----------------------------------------------------------
 
-  /// Teşhis günlüğüne yalnız aşama, hata türü ve GATT durum numarası yazılır;
-  /// eklentinin hata metni cihaz adresi taşıyabileceği için yazılmaz.
+  /// Teşhis günlüğüne yalnız aşama, hata türü, GATT durum numarası ve Apple
+  /// hata alanı/kodu yazılır; eklentinin hata metni cihaz adresi taşıyabileceği için yazılmaz.
   void _logGatt(String stage, Object? error) {
     final status = RegExp(
       r'status[ =:]*(\d{1,3})',
@@ -235,7 +248,8 @@ class ReactiveBleTransport implements BleTransport {
       'GATT',
       '$stage hatası'
           '${error is String ? '' : ' (${error.runtimeType})'}'
-          '${status == null ? '' : ' durum $status'}',
+          '${status == null ? '' : ' durum $status'}'
+          '${appleErrorCodes(error)}',
     );
   }
 

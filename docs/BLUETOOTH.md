@@ -23,8 +23,8 @@ Aracın adı ve bağlantı kimlikleri bu repoda yoktur; [API dosyasının](API-D
 | Durum karakteristiği | `status` |
 | MTU | 247 |
 
-1. Adı bu önekle başlayan cihazı tarayın. Servis UUID'siyle filtrelemeyin; reklam paketinde bulunduğu doğrulanmadı. iOS ve watchOS'ta daha önce bağlanılan cihaza, saklanan kimliğiyle taramadan bağlanılabilir.
-2. Cihaz araçla eşleşmemişse eşleştirin. Kod, şasi numarasının **son 6 hanesidir** ve telefonun (saatte saatin) Bluetooth eşleştirme penceresine girilir. Telefonu ilk kez eşleştirirken aracın ekranında **Araç > Güvenlik > Erişim cihazı** bölümünden **Bağlan**'a da dokunulmalıdır. Telefon ve saat araçla ayrı ayrı eşleşir. Pencereyi işletim sistemi, korumalı bir karakteristiğe abone olununca açar. iOS eşleşme durumunu uygulamaya bildirmez; uygulama orada araca bir kez bağlandığını saklar ve kodu yeniden göstermez.
+1. Adı bu önekle başlayan ya da reklamında aracın servis UUID'sini yayınlayan cihazı arayın. Taramayı servis UUID'siyle filtrelemeyin; reklam paketinde bulunduğu doğrulanmadı. Telefona zaten bağlı bir cihaz (örneğin üreticinin uygulaması bağlıyken) iOS taramasında görünmeyebilir; telefon uygulaması iOS'ta önce servisi sunan bağlı cihazları sorar (`retrieveConnectedPeripherals`). iOS ve watchOS'ta daha önce bağlanılan cihaza, saklanan kimliğiyle taramadan bağlanılabilir.
+2. Cihaz araçla eşleşmemişse eşleştirin. Kod, şasi numarasının **son 6 hanesidir** ve telefonun (saatte saatin) Bluetooth eşleştirme penceresine girilir. Telefonu ilk kez eşleştirirken aracın ekranında **Araç > Güvenlik > Erişim cihazı** bölümünden **Bağlan**'a da dokunulmalıdır. Telefon ve saat araçla ayrı ayrı eşleşir. Pencereyi işletim sistemi, korumalı bir karakteristiğe abone olununca açar. Kod girilebilecek ilk bağlantıda el sıkışmaya 20 saniye yerine 90 saniye tanıyın. iOS eşleşme durumunu uygulamaya bildirmez; uygulama orada araca bir kez bağlandığını saklar ve kodu yeniden göstermez.
 3. Bağlanın, servisleri bulun, MTU 247 isteyin.
 4. Önce komut, sonra durum karakteristiğinin bildirimlerine abone olun.
 5. El sıkışmayı yürütün.

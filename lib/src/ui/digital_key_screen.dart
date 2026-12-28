@@ -79,6 +79,13 @@ class _SetupBody extends ConsumerWidget {
         s.running &&
         ref.watch(vehicleLinkProvider.select((l) => l.phase)) ==
             VehicleLinkPhase.pairing;
+    final found = ref.watch(
+      vehicleLinkProvider.select(
+        (l) =>
+            l.phase == VehicleLinkPhase.connecting ||
+            l.phase == VehicleLinkPhase.connected,
+      ),
+    );
     final setup = ref.read(keySetupProvider.notifier);
 
     return ScreenScaffold(
@@ -139,7 +146,7 @@ class _SetupBody extends ConsumerWidget {
         GroupedList(
           children: [
             for (final stage in KeySetupStage.values)
-              _stageRow(t, s, stage, waitingCode),
+              _stageRow(t, s, stage, waitingCode, found),
           ],
         ),
         if (s.error != null) ...[
@@ -172,6 +179,7 @@ class _SetupBody extends ConsumerWidget {
     KeySetupState s,
     KeySetupStage stage,
     bool waitingCode,
+    bool found,
   ) {
     final done = s.done.contains(stage);
     final current = s.stage == stage && !done;
@@ -209,6 +217,9 @@ class _SetupBody extends ConsumerWidget {
           : running
           ? (stage == KeySetupStage.pair && waitingCode
                 ? 'Telefonunuzdaki pencereye kodu girin'
+                // Araç bulunduktan sonra "aranıyor" denmez.
+                : stage == KeySetupStage.pair && found
+                ? _active[KeySetupStage.connect]
                 : _active[stage])
           : _hints[stage],
       trailing: running ? const CupertinoActivityIndicator(radius: 9) : null,

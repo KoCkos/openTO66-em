@@ -54,11 +54,21 @@ class BleScanResult {
   String toString() => 'BleScanResult(rssi=$rssi)';
 }
 
+/// Bir aramada görülenlerin sayımı; teşhis günlüğüne yalnız sayılar yazılır.
+/// Kimlikler aynı cihazı iki kez saymamak için bellekte tutulur.
+class BleScanStats {
+  final Set<String> seen = <String>{};
+  final Set<String> named = <String>{};
+  final Set<String> byName = <String>{};
+  final Set<String> byService = <String>{};
+}
+
 /// Smart Access BLE taşıma arayüzü.
 abstract class BleTransport {
-  /// [devicePrefix] ile başlayan adlı cihazları tarar. Akış iptal edilince
-  /// tarama durur. Zaman aşımını çağıran yönetir (`first.timeout(...)`).
-  Stream<BleScanResult> scan({String? devicePrefix});
+  /// Adı [devicePrefix] ile başlayan ya da reklamında aracın servisini yayınlayan
+  /// cihazları tarar; yalnız servisten eşleşenin adı boş olabilir. Akış iptal
+  /// edilince tarama durur. Zaman aşımını çağıran yönetir.
+  Stream<BleScanResult> scan({String? devicePrefix, BleScanStats? stats});
 
   /// [deviceId]'ye bağlanır; bağlanınca tamamlanır, [timeout] içinde
   /// bağlanamazsa [BleTransportException] fırlatır. Yeniden deneme YOK.

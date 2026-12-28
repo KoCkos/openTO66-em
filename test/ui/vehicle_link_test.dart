@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opento66/src/core/api_profile.dart';
 import 'package:opento66/src/ble/ble.dart';
 import 'package:opento66/src/core/app_config.dart';
+import 'package:opento66/src/diag/diag_log.dart';
 import 'package:opento66/src/digitalkey/app_certificate_loader.dart';
 import 'package:opento66/src/offline/offline_vault.dart';
 import 'package:opento66/src/theme/app_theme.dart';
@@ -385,6 +386,170 @@ void main() {
             expect(state().connected, isTrue);
           },
         );
+      });
+    });
+
+    group('arama', () {
+      const car = BleScanResult(
+        deviceId: 'bagli-kimlik',
+        name: 'Example Car TEST',
+        rssi: 0,
+      );
+      late LinkEnv env;
+      late ProviderContainer c;
+
+      setUp(() async {
+        await DiagLog.instance.clear();
+        env = LinkEnv()..bonded = null;
+        c = env.container();
+      });
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      Future<bool> connect({bool setup = false}) =>
+          c.read(vehicleLinkProvider.notifier).connect(setup: setup);
+      String log() => DiagLog.instance.lines
+          .where((l) => l.contains('arama bitti'))
+          .join('\n');
+
+      test('iPhone: telefona bağlı araç taranmadan bulunur', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        env.connectedDevices = () async => [car];
+        expect(await connect(), isTrue);
+        expect(env.transport.scanCalls, 0);
+        expect(env.controller.deviceIds, ['bagli-kimlik']);
+        expect(log(), contains('telefona bağlı 1, kaynak bağlı'));
+      });
+
+      test('Android bağlı cihazları hiç sormaz', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        env.bonded = true;
+        expect(await connect(), isTrue);
+        expect(env.connectedQueries, 0);
+      });
+
+      for (final (name, query) in [
+        ('hata', () => Future<List<BleScanResult>>.error(StateError('yok'))),
+        ('gecikme', () => Completer<List<BleScanResult>>().future),
+      ]) {
+        test('iPhone: bağlı cihaz sorgusunda $name taramayı bozmaz', () async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          env.connectedDevices = query;
+          expect(await connect(), isTrue);
+          expect(env.transport.scanCalls, 1);
+          expect(env.controller.deviceIds, ['fake-device']);
+        });
+      }
+
+      test('kendiliğinden bağlanma tanımadığı bağlı aracı kabul etmez', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        await env.vault.savePairedCar(
+          kLinkAccountId,
+          kLinkVin,
+          const PairedCar(deviceId: 'benim', name: 'Example Car BENIM'),
+        );
+        env.controller.knownOutOfRange = true;
+        env.connectedDevices = () async => [car];
+        env.transport.scanResults = const [];
+        await c.read(vehicleLinkProvider.notifier).connectQuietly();
+        expect(env.controller.deviceIds, ['benim']);
+        expect(env.transport.scanCalls, 1);
+      });
+
+      test('adsız kaydedilen araç başka adsız cihazla karışmaz', () {
+        const known = PairedCar(deviceId: 'benim', name: '');
+        expect(known.matches('benim', ''), isTrue);
+        expect(known.matches('baska', ''), isFalse);
+      });
+
+      test('iPhone adsız (yalnız servisten tanınan) aracı kabul eder', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        env.transport.scanResults = const [
+          BleScanResult(deviceId: 'adsiz', name: '', rssi: -40),
+        ];
+        expect(await connect(), isTrue);
+        expect(env.controller.deviceIds, ['adsiz']);
+      });
+
+      test('Android eşleşmesi denetlenemeyen adsız sonucu atlar', () async {
+        env.bonded = true;
+        env.transport.scanResults = const [
+          BleScanResult(deviceId: 'adsiz', name: '', rssi: -40),
+          BleScanResult(
+            deviceId: 'adli',
+            name: 'Example Car TEST',
+            rssi: -40,
+          ),
+        ];
+        expect(await connect(), isTrue);
+        expect(env.controller.deviceIds, ['adli']);
+      });
+
+      test('uzun süre yalnız kod gösterilirken tanınır', () async {
+        expect(await connect(), isTrue);
+        await c.read(vehicleLinkProvider.notifier).disconnect();
+        expect(await connect(), isTrue);
+        expect(env.controller.handshakeTimeouts, [
+          const Duration(milliseconds: 60),
+          null,
+        ]);
+      });
+
+      test('kod süresi dolunca eşleştirme hatası söylenir', () async {
+        env.controller.connectError = const BlePairingTimeoutException();
+        expect(await connect(setup: true), isFalse);
+        expect(c.read(vehicleLinkProvider).error, contains('6 haneli kodu'));
+      });
+
+      test('bulunamayınca kurulum ne yapılacağını söyler; günlükte yalnız '
+          'sayılar vardır', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        env.transport.scanResults = const [];
+        expect(await connect(setup: true), isFalse);
+        expect(
+          c.read(vehicleLinkProvider).error,
+          contains('üreticinin uygulamasını tamamen kapatın'),
+        );
+        expect(await connect(), isFalse);
+        expect(
+          c.read(vehicleLinkProvider).error,
+          isNot(contains('üreticinin')),
+        );
+        expect(log(), contains('görülen 0, adlı 0'));
+        expect(log(), contains('sonuç bulunamadı'));
+      });
+
+      test('günlüğe ad ve kimlik yazılmaz', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        env.connectedDevices = () async => [car];
+        expect(await connect(), isTrue);
+        expect(log(), contains('sonuç bulundu'));
+        expect(log(), isNot(contains('Example')));
+        expect(log(), isNot(contains('bagli-kimlik')));
+      });
+
+      testWidgets('kurulumda arama 45 saniye sürer, vazgeçince hemen biter', (
+        tester,
+      ) async {
+        // Sahte saatin dışında oluşan gelecekler burada ilerlemez.
+        final env = LinkEnv()..bonded = null;
+        env.transport
+          ..scanResults = const []
+          ..scanOpen = true;
+        final link = env.container().read(vehicleLinkProvider.notifier);
+        bool? result;
+        unawaited(link.connect(setup: true).then((v) => result = v));
+        await tester.pump(const Duration(seconds: 44));
+        expect(result, isNull);
+        await tester.pump(const Duration(seconds: 2));
+        expect(result, isFalse);
+
+        result = null;
+        unawaited(link.connect().then((v) => result = v));
+        await tester.pump(const Duration(seconds: 1));
+        unawaited(link.disconnect());
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(result, isFalse);
+        expect(log(), contains('sonuç iptal'));
       });
     });
 

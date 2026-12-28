@@ -57,6 +57,7 @@ zip -d openTO66-imzasiz.ipa "Payload/Runner.app/PlugIns/*"
 
 ## Bilinmesi gerekenler
 
+- **İlk eşleştirmede araç bulunamıyorsa:** araç uyanıkken içinde olun, üreticinin uygulamasını tamamen kapatın, araç telefonun Bluetooth ayarlarında kayıtlıysa kaldırıp yeniden deneyin. Bazı iPhone'larda kurulumun "Araç aranıyor" adımında kaldığı bildirildi; nedeni **kesinleşmedi**. Aramayı genişleten değişiklikler yalnız otomatik testlerden geçti, **gerçek iPhone'da denenmedi**. Sorun sürerse teşhis günlüğündeki `arama bitti` satırı kaç cihaz görüldüğünü ve eşleşip eşleşmediğini gösterir (yalnız sayılar).
 - **Bluetooth izni:** iOS'ta tek bir izin vardır ve [BluetoothAccessPlugin.swift](../ios/Runner/BluetoothAccessPlugin.swift) ister.
 - **Eski sürümlerde giriş:** Yeni web özellikleri kullanan giriş sayfaları iOS 15.4 öncesinde boş kalabilir. O sürümlerde sayfa, eksik özellikleri tamamlayan uygulama içi pencerede açılır ([LegacyLoginPlugin.swift](../ios/Runner/LegacyLoginPlugin.swift)). Yazdıklarınız okunmaz, çerezler pencere kapanınca silinir.
 - **Simülatörde** Bluetooth ve Secure Enclave yoktur; saat uygulaması orada örnek araçla denenir.
