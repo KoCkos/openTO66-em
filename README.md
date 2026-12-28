@@ -30,8 +30,8 @@ Görüntülerdeki bütün veriler uydurmadır.
 - **Ana ekran widget'ları:** araç, batarya halkası, şarj, klima, lastikler ve kısayollar
 - **Açık bırakılanlar:** Bluetooth'tan okunan açık cam, kapı ve bagaj ana ekranda kontrollerin altında görünür; bağlantı kopunca son görülen saatiyle kalır. Yalnızca bir şey açıkken çıkar
 - **Bildirimler:** şarj, düşük batarya, güncelleme ve uygulamadan çıkarken açık kalan cam, kapı veya bagaj uyarıları. Uygulama kapalıyken araç okunmaz
-- **Otomatik kilit** (isteğe bağlı, başta kapalı): telefon araçtan uzaklaşınca kilit komutunu, uzaklaşıp geri dönünce (ayrıca açarsanız) kilit açma komutunu bir kez gönderir. Gerçek araçta henüz denenmedi ([sınırlar ve riskler](docs/BLUETOOTH.md#otomatik-kilit))
-- **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken günlüğü dosya olarak tek dokunuşla paylaşma veya kaydetme (Android: İndirilenler, iPhone: Dosyalar). Sunucu istekleri adresle değil, API dosyasındaki alan adıyla (`paths.vehicleInfo` gibi) yazılır. Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez. Gerçek cihazda henüz denenmedi
+- **Otomatik kilit** (isteğe bağlı, başta kapalı): telefon araçtan uzaklaşınca kilit komutunu, uzaklaşıp geri dönünce (ayrıca açarsanız) kilit açma komutunu bir kez gönderir. Araçta uygulama açıkken çalıştı, telefon cepteyken denenmedi ([sınırlar ve riskler](docs/BLUETOOTH.md#otomatik-kilit))
+- **Teşhis günlüğü:** Ayarlar’dan son olayları görüp sorun bildirirken günlüğü dosya olarak tek dokunuşla paylaşma veya kaydetme (Android: İndirilenler, iPhone: Dosyalar). Sunucu istekleri adresle değil, API dosyasındaki alan adıyla (`paths.vehicleInfo` gibi) yazılır. Kimlik, adres ve oturum bilgileri maskelenir; dosya kendiliğinden gönderilmez
 - Açık ve koyu tema
 
 ## API dosyası
@@ -55,9 +55,12 @@ Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; y
 | Dijital anahtarın kurulumu ve araca ilk bağlantı | Gerçek iPhone ve araçla çalıştı |
 | API dosyasıyla çalışma | Gerçek hesapla denendi |
 | Sürüş içgörüleri, servis durumu, destek kayıtları | Önceki sürümde gerçek hesapla denendi |
-| Klima, bildirimler, Android widget'ları | Otomatik testlerden geçti |
+| Uyuyan araçta klima | Bir Android telefon ve araçta tek dokunuşla 72 saniyede açıldı |
+| Bildirimler, Android widget'ları | Otomatik testlerden geçti |
 | Klima süresi (15 dakikadan uzun) ve zamanlama | Otomatik testlerden geçti, **araçta ve gerçek telefonda denenmedi** |
-| Açık cam, kapı ve bagaj uyarısı; klima komutunun sonucunu okuma | Otomatik testlerden geçti, **araçta doğrulanmadı** |
+| Açık cam, kapı ve bagaj kartı | Araçta camlar, bagaj ve sürücü kapısı görüldü; **diğer kapılar doğrulanmadı** |
+| Otomatik kilit | Araçta uygulama açıkken çalıştı; **telefon cepteyken, arka planda ve iPhone'da denenmedi** |
+| Siri ve Kestirmeler | **Swift kodu derlenmedi, denenmedi** |
 | iPhone widget'ları | Önceki sürümde gerçek iPhone'da çalıştı |
 | Apple Watch uygulaması | Gerçek saat ve araçla çalıştı |
 | Saatle telefonun aynı anda bağlı olması | Gerçek araçta çalıştı |
@@ -67,7 +70,7 @@ Dosya, giriş sayfasını ve oturum bilgisinin gideceği sunucuları belirler; y
 | Saatin telefon ve internet olmadan çalışması | Otomatik testlerden geçti, **araçta doğrulanmadı** |
 | Anahtarın kendiliğinden yenilenmesi | Otomatik testlerden geçti, **araçta doğrulanmadı** |
 | iPhone'un araca kendiliğinden bağlanması | Önceki sürümde gerçek iPhone ve araçla çalıştı |
-| Araca rota gönderme | Otomatik testlerden geçti, **araçta doğrulanmadı** |
+| Araca rota gönderme | Sunucu rotayı kaydetti; **araç ekranında doğrulanmadı** |
 | Telefondan Bluetooth ile kilit açma, kilitleme, bagaj ve çalıştırma | Gerçek iPhone ve araçla çalıştı |
 | Uzun süre park etmiş (uykudaki) araca bağlanma | Bir denemede telefon da saat de bağlanamadı, **nedeni bilinmiyor** |
 | İnternetsiz dijital anahtar | Gerçek araçta çalıştı |

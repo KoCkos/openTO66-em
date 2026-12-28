@@ -148,10 +148,10 @@ Komut ve zaman alanı: komut (1) ‖ yıl (2, **büyük-endian**) ‖ ay ‖ gü
 |---|---|---|
 | Kilit | 1 kilitli, 2 açık | Gözlendi |
 | Bagaj | 0 kapalı, 1 açık | Gözlendi |
-| Cam | 0 kapalı, 200 tam açık | Ön sağ camda gözlendi |
-| Kapılar | 0 kapalı | **Varsayım** |
+| Cam | 0 kapalı, 200 tam açık | Dört baytın da değiştiği gözlendi |
+| Kapılar | 0 kapalı, 1 açık | Sürücü kapısında gözlendi, diğerleri **varsayım** |
 
-Uygulama açık cam, kapı ve bagajı bu baytlardan gösterir ve bildirir. Cam yüzdesi değerin yarısıdır; ön sağ dışındaki camların ve kapıların eşlemesi araçta gözlenmedi.
+Uygulama açık cam, kapı ve bagajı bu baytlardan gösterir ve bildirir. Cam yüzdesi değerin yarısıdır; sürücü kapısı dışındaki kapıların eşlemesi araçta gözlenmedi.
 
 Diğer değerlerin anlamı bilinmiyor; önemli bir kararı bunlara bağlamayın. Komuttan sonra kilit yaklaşık 1,5 saniyede, bagajın kapanması 6 saniyede bu mesajda görünür.
 
@@ -159,7 +159,9 @@ Diğer değerlerin anlamı bilinmiyor; önemli bir kararı bunlara bağlamayın.
 
 ## Otomatik kilit
 
-Ayarlar > "Otomatik kilit". İki ayrı anahtar vardır, ikisi de varsayılan olarak kapalıdır: **Uzaklaşınca kilitle** ve **Yaklaşınca aç**. **Gerçek araçta denenmedi;** eşikler ve süreler tahmindir. Kararlar [walk_away_detector.dart](../lib/src/ble/walk_away_detector.dart) ve [approach_detector.dart](../lib/src/ble/approach_detector.dart) içindedir.
+Ayarlar > "Otomatik kilit". İki ayrı anahtar vardır, ikisi de varsayılan olarak kapalıdır: **Uzaklaşınca kilitle** ve **Yaklaşınca aç**. 28 Aralık 2026'da bir Android telefon ve tek araçta uygulama açıkken üç kez açtı, bir kez kilitledi. **Telefon cepteyken, arka planda ve iPhone'da denenmedi;** eşikler ve süreler tahmindir.
+
+> **Bilinen zayıflık:** uzaklaşma kararı için sinyalin birkaç saniye düşmesi yeter. Telefonu cebe koymak ya da elle kapatmak da sinyali düşürebilir; kilitlediğiniz araç siz yanındayken yeniden açılabilir. "Yaklaşınca aç"ı bunu bilerek kullanın. Kararlar [walk_away_detector.dart](../lib/src/ble/walk_away_detector.dart) ve [approach_detector.dart](../lib/src/ble/approach_detector.dart) içindedir.
 
 ### Uzaklaşınca kilitle
 

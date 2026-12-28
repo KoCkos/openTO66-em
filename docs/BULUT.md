@@ -103,7 +103,9 @@ message Temperature { float value = 1; }
 
 Gözlem (**tek bir araçta, Android'de, bir kez**): araç derin uykudayken sunucu komutu kabul etti, akışı yaklaşık 60 saniye açık tuttu ve sonuç vermeden sıfırladı (HTTP/2 `RST_STREAM`). Yaklaşık 40 saniye sonra gönderilen aynı komut 1,5 saniyede `COMPLETED` döndü. İlk komut aracı uyandırmış görünüyor; bu kesin değildir.
 
-Uygulama bunun için tek dokunuşta şöyle davranır. **Bu yineleme akışı henüz araçta denenmedi**, yalnızca sahte servisle test edildi.
+Uygulama bunun için tek dokunuşta şöyle davranır. Bu akış 28 Aralık 2026'da bir Android telefon ve tek araçta denendi: klima 3. gönderimde, 72 saniyede açıldı.
+
+**Uygulamayı açık tutun.** Aynı denemede uygulama arka plana geçtikten yaklaşık 5 saniye sonra bağlantı iki kez koptu; nedeni büyük olasılıkla Android'in arka plandaki ağ kısıtlamasıdır.
 
 1. Komut gider. Sonuç 8 saniyede gelmezse ya da araç verisi derin uykuyu veya 10 dakikadan eski bir zamanı gösteriyorsa "Araç uyandırılıyor…" yazılır. Bu tahmin yalnızca yazıyı etkiler.
 2. Yanıt beklenirken klima durumu 15 saniyede bir okunur; klima açılmışsa yeni komut gitmez. Yanıt gelmez ve istenen durum görünmezse 5 saniye sonra aynı komut yeni bağlantıyla gönderilir. Denemeler sonuçsuz biterse ya da durdurulursa durum 5 dakika daha okunur.
@@ -115,7 +117,7 @@ Uygulama bunun için tek dokunuşta şöyle davranır. **Bu yineleme akışı he
 
 Uzaktan açılan klima **15 dakika sonra kendiliğinden kapanır.** Komutta süre alanı yoktur (yalnızca araç, aç/kapat, sıcaklık) ve "kapat" hiç göndermeyen bağımsız bir projede de aynı 15 dakika görülüyor. Sayacı sunucu mu araç mı tutuyor, **bilinmiyor**. Açıkken yeniden "aç" göndermenin süreyi uzatıp uzatmadığı da **bilinmiyor**; uygulama buna güvenmez.
 
-15 dakikadan uzun süre seçilirse uygulama klimanın kapandığını görünce yeniden açar. **Bu özellik araçta denenmedi**, yalnızca sahte araçla test edildi.
+15 dakikadan uzun süre seçilirse uygulama klimanın kapandığını görünce yeniden açar. **Bu özellik araçta denenmedi**, yalnızca sahte araçla test edildi. Arka planda ağ kısıtlaması ([yukarıda](#uykudaki-araçta-klima-komutu)) bunu da etkileyebilir.
 
 | Konu | Kural |
 |---|---|
