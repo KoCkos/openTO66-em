@@ -1,7 +1,7 @@
 name: opento66
 description: "Elektrikli araçlar için resmi olmayan, bağımsız mobil istemci."
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.2.1+3
 
 environment:
   sdk: ^3.13.3

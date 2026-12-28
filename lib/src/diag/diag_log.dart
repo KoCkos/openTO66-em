@@ -19,7 +19,7 @@ import '../core/api_fields.dart';
 import '../core/mask.dart';
 
 /// Uygulama sürümü; `pubspec.yaml` ile eşitliği testle denetlenir.
-const String kDiagAppVersion = '0.2.0+2';
+const String kDiagAppVersion = '0.2.1+3';
 
 /// Halka tampon: en çok [capacity] satır tutar; [attach] sonrası diske de yazar.
 ///
