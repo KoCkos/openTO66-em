@@ -49,8 +49,8 @@ final watchControllerProvider =
       Map<String, dynamic> climateNow() {
         final s = ref.read(climateControlProvider);
         return sentClimate = buildWatchClimate(
-          on: s.requested ?? s.reported,
-          pending: s.pending,
+          on: s.wakingFor ?? s.requested ?? s.reported,
+          pending: s.waking || s.pending,
           target: s.target,
         );
       }
@@ -61,11 +61,18 @@ final watchControllerProvider =
       void listenForChanges() {
         if (listening) return;
         listening = true;
-        ref.listen(climateControlProvider, (_, next) {
-          if (next.sending) return;
+        ref.listen(climateControlProvider, (previous, next) {
+          if (next.sending && !next.waking) return;
+          // Saate "gönderildi" denmiş bir istek sonradan başarısız olabilir.
+          final failed =
+              previous != null && previous.failureId != next.failureId;
           final before = sentClimate;
           final now = climateNow();
-          if (!mapEquals(before, now)) unawaited(controller.sendClimate(now));
+          if (failed) {
+            unawaited(controller.sendClimate({...now, 'failed': true}));
+          } else if (!mapEquals(before, now)) {
+            unawaited(controller.sendClimate(now));
+          }
         });
         ref.listen(
           watchLookProvider,
@@ -141,10 +148,16 @@ final watchControllerProvider =
           await climate;
         },
         applyClimate: (request) async {
+          // Araç yanıt vermiyorsa saat dakikalarca bekletilmez: uyandırma
+          // başlayınca "bekliyor" yanıtı gider, sonuç sonradan bildirilir.
+          final failures = ref.read(climateControlProvider).failureId;
           final sent = await ref
               .read(climateControlProvider.notifier)
               .request(on: request.on, target: request.target);
-          return {...climateNow(), if (!sent) 'failed': true};
+          listenForChanges();
+          final failed =
+              !sent || ref.read(climateControlProvider).failureId != failures;
+          return {...climateNow(), if (failed) 'failed': true};
         },
         loadKey: () async {
           final vin = ref.read(selectedVehicleProvider)?.vin;

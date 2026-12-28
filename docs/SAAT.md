@@ -67,6 +67,8 @@ Kurallar:
 - Oturum, anahtar ve sertifika kayda yazılmaz.
 - `bluetooth` alanı yoksa veya bozuksa saat radyoyu hiç açmaz ve telefondaki API dosyasının güncellenmesini ister.
 
+Klima isteğinde araç yanıt vermiyorsa telefon saati dakikalarca bekletmez: `pending` yanıtı yollar ve komutu sınırlı olarak yineler ([BULUT.md](BULUT.md#uykudaki-araçta-klima-komutu)). Sonunda başarısız olursa aynı `climate` mesajı `failed` ile yeniden gider; bu mesaj saate yalnızca saat uygulaması açıkken ulaşır. Telefon uygulaması arka planda kapatılır ya da askıya alınırsa yineleme yapılamaz (Android'de arka plan motoru son mesajdan 26 saniye sonra kapanır). Bu akış saatte henüz denenmedi.
+
 ## Sertifika
 
 Telefon, saatin açık anahtarını taşıyan kısa sertifikayı hazırlayıp araç sahibinin anahtarıyla imzalar ve sunucudan uygulama sertifikasını alır. Adımlar telefonunkiyle aynıdır: [DIJITAL-ANAHTAR.md](DIJITAL-ANAHTAR.md#saat-anahtarı).
@@ -81,7 +83,7 @@ Saatten gelen istek telefon uygulamasını ekran açmadan uyandırır.
 
 1. Eklenti, Dart dinlemeye başlamadan gelen mesajı atar. Bu yüzden mesajı önce [WatchInbox.swift](../ios/Runner/WatchInbox.swift) veya [WatchInbox.kt](../android/app/src/main/kotlin/dev/opento66/app/WatchInbox.kt) saklar ve uygulama hazır olunca verir.
 2. Ekran yoksa yalnızca saat isteğini işleyen `watchWakeMain` çalışır ([watch_wake.dart](../lib/src/watch/watch_wake.dart)). API dosyasını ve oturumu yükler, son kullanılan aracı seçer.
-3. 25 saniyeden eski istek uygulanmaz. Kullanıcı "olmadı" yazısını gördükten sonra klima kendiliğinden açılmamalıdır.
+3. 25 saniyeden eski istek uygulanmaz. Kullanıcı "olmadı" yazısını gördükten sonra klima kendiliğinden açılmamalıdır. Saat "bekliyor" yanıtı aldıysa komut birkaç dakika içinde yine uygulanabilir.
 
 Android'de mesaj Dart'a yalnızca `WatchInbox` üzerinden gelir. Eklentinin akışı da dinlenseydi aynı komut araca iki kez gidebilirdi.
 

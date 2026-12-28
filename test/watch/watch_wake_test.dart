@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opento66/src/auth/auth_controller.dart';
 import 'package:opento66/src/auth/auth_models.dart';
 import 'package:opento66/src/auth/token_store.dart';
+import 'package:opento66/src/cloud/climate_grpc.dart';
 import 'package:opento66/src/cloud/climate_service.dart';
 import 'package:opento66/src/cloud/cloud_providers.dart';
 import 'package:opento66/src/cloud/models.dart';
@@ -59,8 +60,14 @@ class _FakeClimate implements ClimateService {
   Future<ClimateStatus> fetchStatus(String vin) async => status;
 
   @override
-  Future<void> sendCommand(String vin, bool activate, double tempC) async =>
-      sent.add((vin, activate, tempC));
+  Future<ClimateCommandOutcome> sendCommand(
+    String vin,
+    bool activate,
+    double tempC,
+  ) async {
+    sent.add((vin, activate, tempC));
+    return ClimateCommandOutcome.completed;
+  }
 }
 
 /// `ios/Runner/WatchInbox.swift` gibi davranır: dinleyen yokken saklar.

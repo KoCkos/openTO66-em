@@ -164,19 +164,33 @@ class ControlPanel extends ConsumerWidget {
               _ControlButton(
                 key: const Key('control_climate'),
                 icon: CupertinoIcons.wind,
-                label: climate.on ? 'Klimayı kapat' : 'Klimayı aç',
+                label: climate.waking
+                    ? 'Durdur'
+                    : climate.on
+                    ? 'Klimayı kapat'
+                    : 'Klimayı aç',
                 active: climate.on,
                 activeColor: RowIconColors.climate,
                 busy: climate.sending,
-                onTap: climate.sending
-                    ? null
-                    : () {
+                onTap: climate.canTap
+                    ? () {
                         HapticFeedback.mediumImpact();
                         ref.read(climateControlProvider.notifier).toggle();
-                      },
+                      }
+                    : null,
               ),
             ],
           ),
+          if (climate.waking)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+              child: Text(
+                climate.label,
+                key: const Key('climate_waking'),
+                textAlign: TextAlign.center,
+                style: t.rowSub,
+              ),
+            ),
           if (progress != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
@@ -392,8 +406,8 @@ class ClimateCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Klima · ${c.label}',
-                          maxLines: 1,
+                          c.waking ? c.label : 'Klima · ${c.label}',
+                          maxLines: c.waking ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: t.rowTitle,
                         ),

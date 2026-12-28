@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opento66/src/auth/auth_controller.dart';
 import 'package:opento66/src/auth/auth_models.dart';
 import 'package:opento66/src/auth/token_store.dart';
+import 'package:opento66/src/cloud/climate_grpc.dart';
 import 'package:opento66/src/cloud/climate_service.dart';
 import 'package:opento66/src/cloud/cloud_providers.dart';
 import 'package:opento66/src/cloud/models.dart';
@@ -41,6 +42,7 @@ class _FakeAuth extends StateNotifier<AuthState> implements AuthController {
 class _FakeClimate implements ClimateService {
   final sent = <(String, bool, double)>[];
   Object? error;
+  bool silent = false;
   ClimateStatus status = const ClimateStatus(
     available: true,
     activate: false,
@@ -51,9 +53,15 @@ class _FakeClimate implements ClimateService {
   Future<ClimateStatus> fetchStatus(String vin) async => status;
 
   @override
-  Future<void> sendCommand(String vin, bool activate, double tempC) async {
+  Future<ClimateCommandOutcome> sendCommand(
+    String vin,
+    bool activate,
+    double tempC,
+  ) async {
     sent.add((vin, activate, tempC));
     if (error != null) throw error!;
+    if (silent) return ClimateCommandOutcome.noAnswer;
+    return ClimateCommandOutcome.completed;
   }
 }
 
@@ -344,6 +352,23 @@ void main() {
     );
     await e.settle(t);
     expect(e.inContext('climate'), {'on': true, 'target': 24});
+  });
+
+  testWidgets('araç uyanmazsa saat önce bekliyor, sonra hata alır', (t) async {
+    final e = _Env(vehicle: _a);
+    await e.start(t);
+    e.climate.silent = true;
+    await e.askClimate(t, {'on': true, 'target': 24});
+    expect(e.climateAnswers.last, {'on': true, 'pending': true, 'target': 24});
+
+    for (var i = 0; i < 2; i++) {
+      await t.pump(ClimateControlController.retryDelay);
+      await e.settle(t);
+    }
+    expect(e.climate.sent, hasLength(3));
+    final answer = e.climateAnswers.last! as Map;
+    expect(answer['failed'], isTrue);
+    expect(answer.containsKey('pending'), isFalse);
   });
 
   testWidgets('klima gönderilemezse saat bunu öğrenir', (t) async {

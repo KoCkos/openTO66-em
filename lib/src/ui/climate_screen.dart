@@ -34,7 +34,14 @@ class ClimateScreen extends ConsumerWidget {
     final ctrl = ref.read(climateControlProvider.notifier);
 
     Widget chip;
-    if (statusAsync.isLoading && status == null) {
+    // Süren istek, durum okunamasa da gösterilir.
+    if (c.pending || c.sending) {
+      chip = StatusChip(
+        label: c.label,
+        icon: CupertinoIcons.wind,
+        color: RowIconColors.climate,
+      );
+    } else if (statusAsync.isLoading && status == null) {
       chip = const StatusChip(
         label: 'Durum alınıyor…',
         icon: CupertinoIcons.wind,
@@ -44,12 +51,6 @@ class ClimateScreen extends ConsumerWidget {
         label: 'Durum alınamadı',
         icon: CupertinoIcons.exclamationmark_triangle_fill,
         warn: true,
-      );
-    } else if (c.pending || c.sending) {
-      chip = StatusChip(
-        label: c.label,
-        icon: CupertinoIcons.wind,
-        color: RowIconColors.climate,
       );
     } else if (status.activate == null) {
       chip = const StatusChip(
@@ -79,10 +80,18 @@ class ClimateScreen extends ConsumerWidget {
         ),
         child: PrimaryButton(
           key: const Key('climate_send_button'),
-          label: c.on ? 'Klimayı kapat' : 'Klimayı aç',
-          icon: c.on ? CupertinoIcons.power : CupertinoIcons.wind,
-          loading: c.sending,
-          onPressed: c.sending ? null : ctrl.toggle,
+          label: c.waking
+              ? 'Denemeyi durdur'
+              : c.on
+              ? 'Klimayı kapat'
+              : 'Klimayı aç',
+          icon: c.waking
+              ? CupertinoIcons.stop_fill
+              : c.on
+              ? CupertinoIcons.power
+              : CupertinoIcons.wind,
+          loading: c.sending && !c.waking,
+          onPressed: c.canTap ? ctrl.toggle : null,
         ),
       ),
       children: [

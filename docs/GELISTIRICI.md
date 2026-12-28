@@ -108,8 +108,8 @@ Testler gerçek araca, sunucuya veya telefona ihtiyaç duymaz.
 
 Bunlar kodda zorunlu tutulur veya testlerle denetlenir. Kendi uygulamanızda da öneririz.
 
-1. **Araç komutu yalnızca kullanıcının dokunuşuyla gider.** Zamanlayıcı, arka plan işi veya otomatik yineleme araç komutu göndermez. Saatten gelen klima isteği kapalı telefonu uyandırabilir; o da saatteki tek bir dokunuşun sonucudur ve bir kez gönderilir.
-2. **Sonucu belirsiz komut yinelenmez.** Yanıt gelmeyen "bagajı aç" komutu uygulanmış olabilir.
+1. **Araç komutu yalnızca kullanıcının dokunuşuyla gider.** Zamanlayıcı, arka plan işi veya otomatik yineleme araç komutu göndermez. Saatten gelen klima isteği kapalı telefonu uyandırabilir; o da saatteki tek bir dokunuşun sonucudur. Tek dar istisna klimadır: araç yanıt vermezse aynı dokunuşta, aynı mutlak hedefle, 4 dakika içinde en çok 3 kez gönderilir ve kullanıcı durdurabilir ([BULUT.md](BULUT.md#uykudaki-araçta-klima-komutu)).
+2. **Sonucu belirsiz komut yinelenmez.** Yanıt gelmeyen "bagajı aç" komutu uygulanmış olabilir. Bagaj ve kilit komutları hiçbir zaman yinelenmez; yalnızca klima, 1. kuraldaki sınırlarla yinelenir, çünkü aynı komutu iki kez uygulamak sonucu değiştirmez.
 3. **İmzası doğrulanmayan araç verisi kullanılmaz.**
 4. **Özel anahtar güvenli depodan çıkmaz.** Yazılımda tutulan yedek anahtar yoktur.
 5. **Widget araca komut göndermez;** yalnızca gösterir ve uygulamayı açar.

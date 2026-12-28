@@ -87,9 +87,9 @@ message Temperature { float value = 1; }
 - Durum çağrısı akış döndürür; ilk mesaj yeterlidir.
 - Uygulama 16–30 °C dışında bir sıcaklık göndermez.
 - Belirteç `authorization` başlığında gider. gRPC 16 oturum, 7 izin hatasıdır.
-- Komut yanıtı da akıştır. Uygulama akışı sonuna kadar (en çok 75 sn) okur; her mesajın 2. alanını durum dizgesi (`PENDING`, `COMPLETED`, `FAILED` …) sayar ve yalnızca `FAILED` görürse hata gösterir. Bu şema **doğrulanmadı**; tanınmayan yanıt başarı sayılır.
+- Komut yanıtı da akıştır. Uygulama akışı sonuna kadar (en çok 75 sn) okur; her mesajın 2. alanını durum dizgesi (`PENDING`, `COMPLETED`, `FAILED` …) sayar. Bu şema **doğrulanmadı**; düzgün biten akışta tanınmayan yanıt başarı sayılır. `COMPLETED` ya da `FAILED` okunmadan akış sıfırlanır, kapanır, süresi dolar, gRPC 2, 4 veya 14 (ya da HTTP 502, 503, 504) ile biterse ya da okunan son durum `PENDING`, `TIMEOUT` veya `CANCELLED` kalırsa sonuç "araçtan yanıt yok" sayılır.
 - Komutun kabul edilmesi klimanın çalıştığını göstermez; sonucu durum çağrısıyla doğrulayın.
-- Akıllı saat bu servise bağlanmaz. Saatten gelen klima isteğini telefon bir kez gönderir ve sonucu saate bildirir: [SAAT.md](SAAT.md#mesajlar).
+- Akıllı saat bu servise bağlanmaz. Saatten gelen klima isteğini telefon gönderir ve sonucu saate bildirir: [SAAT.md](SAAT.md#mesajlar).
 
 `TESTVIN0000000001` için 22 °C'de açma komutu, 5 baytlık gRPC çerçevesiyle:
 
@@ -98,6 +98,18 @@ message Temperature { float value = 1; }
 0a 11 54 45 53 54 56 49 4e 30 30 30 30 30 30 30 30 30 31
 12 09 08 01 12 05 0d 00 00 b0 41
 ```
+
+### Uykudaki araçta klima komutu
+
+Gözlem (**tek bir araçta, Android'de, bir kez**): araç derin uykudayken sunucu komutu kabul etti, akışı yaklaşık 60 saniye açık tuttu ve sonuç vermeden sıfırladı (HTTP/2 `RST_STREAM`). Yaklaşık 40 saniye sonra gönderilen aynı komut 1,5 saniyede `COMPLETED` döndü. İlk komut aracı uyandırmış görünüyor; bu kesin değildir.
+
+Uygulama bunun için tek dokunuşta şöyle davranır. **Bu yineleme akışı henüz araçta denenmedi**, yalnızca sahte servisle test edildi.
+
+1. Komut gider. Sonuç 8 saniyede gelmezse ya da araç verisi derin uykuyu veya 10 dakikadan eski bir zamanı gösteriyorsa "Araç uyandırılıyor…" yazılır. Bu tahmin yalnızca yazıyı etkiler.
+2. Yanıt gelmezse klima durumu bir kez okunur. İstenen durum görünmüyorsa 5 saniye sonra aynı komut yeni bağlantıyla gönderilir.
+3. Bir dokunuşta en çok 3 gönderim yapılır; dokunuştan 4 dakika sonra yenisi başlatılmaz. Kullanıcı düğmeye basıp denemeyi durdurabilir; gönderilmiş komut yine de uygulanabilir. İki komut aynı anda gitmez.
+4. `FAILED`: son 10 dakikada yanıt alınmış başka bir klima komutu varsa yinelenmez. Yoksa ve uyandırma sürüyorsa yalnızca bir kez yinelenir.
+5. İnternet, oturum ve izin hataları yinelenmez. Tek istisna: daha önce bir komut gitmişken sonraki denemede bağlantı kurulamaması.
 
 ### Aracı uyandırma
 

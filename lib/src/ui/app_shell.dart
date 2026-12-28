@@ -66,29 +66,33 @@ class AppShell extends ConsumerWidget {
       otaStatusProvider.select((s) => s.valueOrNull?.totalUpdates ?? 0),
     );
 
-    return BackButtonListener(
-      onBackButtonPressed: () async {
-        // Üstte başka bir ekran varsa geri tuşu onundur.
-        if (ModalRoute.of(context)?.isCurrent != true) return false;
-        if (shell.currentIndex == 0) return false;
-        shell.goBranch(0);
-        return true;
-      },
-      child: Scaffold(
-        extendBody: true,
-        backgroundColor: Colors.transparent,
-        body: shell,
-        bottomNavigationBar: GlassTabBar(
-          index: shell.currentIndex,
-          badges: {
-            if (charging) 'charge': context.tokens.green,
-            if (updates > 0) 'more': context.tokens.orange,
-          },
-          onSelect: (i) {
-            HapticFeedback.selectionClick();
-            // Açık sekmeye yeniden dokunmak başa döndürür.
-            shell.goBranch(i, initialLocation: i == shell.currentIndex);
-          },
+    return _OnReturn(
+      // Klima, uygulama arkadayken açılmış ya da kapanmış olabilir.
+      onReturn: () => ref.read(climateControlProvider.notifier).onResumed(),
+      child: BackButtonListener(
+        onBackButtonPressed: () async {
+          // Üstte başka bir ekran varsa geri tuşu onundur.
+          if (ModalRoute.of(context)?.isCurrent != true) return false;
+          if (shell.currentIndex == 0) return false;
+          shell.goBranch(0);
+          return true;
+        },
+        child: Scaffold(
+          extendBody: true,
+          backgroundColor: Colors.transparent,
+          body: shell,
+          bottomNavigationBar: GlassTabBar(
+            index: shell.currentIndex,
+            badges: {
+              if (charging) 'charge': context.tokens.green,
+              if (updates > 0) 'more': context.tokens.orange,
+            },
+            onSelect: (i) {
+              HapticFeedback.selectionClick();
+              // Açık sekmeye yeniden dokunmak başa döndürür.
+              shell.goBranch(i, initialLocation: i == shell.currentIndex);
+            },
+          ),
         ),
       ),
     );
@@ -256,4 +260,34 @@ class _TabItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Uygulama arka plandan dönünce [onReturn] çağırır.
+class _OnReturn extends StatefulWidget {
+  const _OnReturn({required this.onReturn, required this.child});
+
+  final VoidCallback onReturn;
+  final Widget child;
+
+  @override
+  State<_OnReturn> createState() => _OnReturnState();
+}
+
+class _OnReturnState extends State<_OnReturn> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onRestart: () => widget.onReturn());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

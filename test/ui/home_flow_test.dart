@@ -13,6 +13,7 @@ import 'package:opento66/src/ble/ble.dart';
 import 'package:opento66/src/auth/auth_controller.dart';
 import 'package:opento66/src/auth/auth_models.dart';
 import 'package:opento66/src/charging/charging_providers.dart';
+import 'package:opento66/src/cloud/climate_grpc.dart';
 import 'package:opento66/src/cloud/climate_service.dart';
 import 'package:opento66/src/cloud/cloud_providers.dart';
 import 'package:opento66/src/cloud/models.dart';
@@ -62,10 +63,15 @@ class _FakeClimate implements ClimateService {
       const ClimateStatus(available: true);
 
   @override
-  Future<void> sendCommand(String vin, bool activate, double tempC) async {
+  Future<ClimateCommandOutcome> sendCommand(
+    String vin,
+    bool activate,
+    double tempC,
+  ) async {
     sent.add((activate, tempC));
     await gate?.future;
     if (error != null) throw error!;
+    return ClimateCommandOutcome.completed;
   }
 }
 
@@ -677,6 +683,27 @@ void main() {
       await t.tap(_k('control_climate'));
       await _run(t, 200);
       expect(h.climate.sent, [(true, 23.0)]);
+    });
+
+    testWidgets('dar ekranda uyandırma yazısı taşmaz; düğme durdurur', (
+      t,
+    ) async {
+      final h = _Home();
+      h.climate.gate = Completer<void>();
+      await h.start(t);
+      t.view.physicalSize = const Size(344, 1500);
+      await _run(t, 200);
+      await t.tap(_k('control_climate'));
+      await _run(t, 9800);
+      expect(_k('climate_waking'), findsOneWidget);
+      expect(find.text('Durdur'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.tap(_k('control_climate'));
+      await _run(t, 200);
+      expect(_k('climate_waking'), findsNothing);
+      h.climate.gate!.complete();
+      await _run(t, 200);
+      expect(h.climate.sent, hasLength(1));
     });
 
     testWidgets('açıkken art arda ayar tek komutla uygulanır', (t) async {

@@ -13,6 +13,7 @@ import 'package:opento66/main.dart';
 import 'package:opento66/src/auth/auth_controller.dart';
 import 'package:opento66/src/auth/auth_models.dart';
 import 'package:opento66/src/auth/token_store.dart';
+import 'package:opento66/src/cloud/climate_grpc.dart';
 import 'package:opento66/src/cloud/climate_service.dart';
 import 'package:opento66/src/cloud/cloud_providers.dart';
 import 'package:opento66/src/cloud/models.dart';
@@ -37,9 +38,14 @@ class _FakeClimateService implements ClimateService {
       const ClimateStatus(available: true, activate: false, temperatureC: 22);
 
   @override
-  Future<void> sendCommand(String vin, bool activate, double tempC) async {
+  Future<ClimateCommandOutcome> sendCommand(
+    String vin,
+    bool activate,
+    double tempC,
+  ) async {
     sendCount++;
     await gate?.future;
+    return ClimateCommandOutcome.completed;
   }
 }
 
