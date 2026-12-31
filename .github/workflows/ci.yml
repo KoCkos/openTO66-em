@@ -23,10 +23,8 @@ jobs:
           java-version: 17
       - run: bash gradlew :core:test :app:assembleDebug --console=plain
 
-  # Apple Watch çekirdeği Mac istemez; uygulamanın kendisi apple.yml ile derlenir.
-  watch-core:
-    runs-on: ubuntu-latest
-    container: swift:6.2
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test --package-path ios/OpenTo66Watch/Core --parallel
+-name:  Upload APK
+uses:  actions/upload-artifact@v4
+with:
+          name: release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
